@@ -42,6 +42,7 @@ public sealed class PresenceService : IDisposable
             (new TruckGame("Euro Truck Simulator 2", miles: false, c => c.Ets2), c => c.Ets2),
             (new TruckGame("American Truck Simulator", miles: true, c => c.Ats), c => c.Ats),
             (new HogwartsGame(), c => c.Hogwarts),
+            (new BladeGame(), c => c.Blade),
         };
     }
 
@@ -97,7 +98,7 @@ public sealed class PresenceService : IDisposable
         var presence = active?.Presence;
 
         bool demo = now < _demoUntil;
-        if (demo) presence = DemoScene((int)((now - _demoStart).TotalSeconds / 15), now);
+        if (demo) presence = DemoScene((int)((now - _demoStart).TotalSeconds / 12), now);
 
         GameStatus = (active?.Status ?? "Aucun jeu lancé") + (demo ? " · aperçu en cours" : "");
         Warning = views.Select(v => v.Warning).FirstOrDefault(w => w != null) ?? DiscordWarning();
@@ -122,7 +123,8 @@ public sealed class PresenceService : IDisposable
         0 => F1Presence.Build(F1Demo.Race(now), _cfg, now, true, null),
         1 => ElitePresence.Build(EliteDemo.Travel(), _cfg, now, now.AddMinutes(-52)),
         2 => TruckPresence.Build(TruckDemo.Delivery(), _cfg, _cfg.Ats, miles: true, now.AddMinutes(-17)),
-        _ => HogwartsPresence.Build(HogwartsDemo.Castle(), _cfg, fresh: true, now.AddMinutes(-33)),
+        3 => HogwartsPresence.Build(HogwartsDemo.Castle(), _cfg, fresh: true, now.AddMinutes(-33)),
+        _ => BladePresence.Build(BladeDemo.Fight(), BladeDemo.Names(), _cfg, now.AddMinutes(-21)),
     };
 
     string? DiscordWarning() => _ipc == null && _lastConnectError != null && _lastConnectError.StartsWith("Application ID refusé")

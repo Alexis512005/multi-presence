@@ -1,6 +1,6 @@
 # Multi Presence
 
-Une seule appli qui affiche sur ton profil Discord ce que tu fais dans **F1 24**, **Elite Dangerous**, **Euro Truck Simulator 2**, **American Truck Simulator** et **Hogwarts Legacy**. Rien n'est injecté dans les jeux. Beat Saber n'est pas géré, car un mod s'en charge déjà.
+Une seule appli qui affiche sur ton profil Discord ce que tu fais dans **F1 24**, **Elite Dangerous**, **Euro Truck Simulator 2**, **American Truck Simulator**, **Hogwarts Legacy** et **Blade & Sorcery**. Rien n'est injecté dans les jeux. Beat Saber n'est pas géré, car un mod s'en charge déjà.
 
 L'appli reconnaît toute seule le jeu lancé. Si plusieurs jeux tournent, le dernier lancé est affiché.
 
@@ -51,6 +51,15 @@ Le nom d'un porte-vaisseaux n'apparaît que pour le tien ; pour les autres, c'es
 Au survol : personnage, maison et niveau.
 Le jeu n'envoie rien en direct : la présence se met à jour à chaque sauvegarde, automatique (toutes les quelques minutes) ou manuelle. Les lieux viennent des noms internes du jeu : seuls ceux dont le nom français est sûr sont affichés en détail, les autres deviennent `Dans les Highlands`. Les quêtes gardent leur titre anglais d'origine.
 
+**Blade & Sorcery**
+
+| Situation | Ligne 1 | Ligne 2 |
+|---|---|---|
+| En jeu | `🏠 Maison`, `⚔️ Citadelle`, `⚔️ Ruines dalgariennes`, `🛒 La Manne du Baron` | `Sandbox`, `Chasse aux cristaux`, `Survie`, `Vagues d'ennemis` |
+
+Au survol : ennemis vaincus et morts du personnage joué (mis à jour en quittant un niveau).
+Les noms des niveaux viennent des textes français du jeu. Les niveaux ajoutés par des mods gardent le nom donné par leur auteur.
+
 Dans les menus, tous les jeux affichent `Dans les menus`. Jeu fermé, la présence disparaît.
 
 ## Installation
@@ -65,13 +74,15 @@ Dans les menus, tous les jeux affichent `Dans les menus`. Jeu fermé, la présen
 
 Facultatif : sur le portail, tu peux renommer ton application « Multi Presence » et lui donner l'icône `assets\multi-presence.png`.
 
-Clic droit sur l'icône → **Aperçu sans le jeu (1 min)** : ton profil affiche tour à tour F1 24, Elite, ATS et Hogwarts Legacy. Clic droit → **Lancer avec Windows** pour ne plus y penser.
+Clic droit sur l'icône → **Aperçu sans le jeu (1 min)** : ton profil affiche tour à tour F1 24, Elite, ATS, Hogwarts Legacy et Blade & Sorcery. Clic droit → **Lancer avec Windows** pour ne plus y penser.
 
 ### 2. Chaque jeu
 
 **Elite Dangerous** : rien à faire. L'appli lit le journal que le jeu écrit dans `Parties enregistrées\Frontier Developments\Elite Dangerous`.
 
 **Hogwarts Legacy** : rien à faire. L'appli lit les sauvegardes dans `%LOCALAPPDATA%\Hogwarts Legacy\Saved\SaveGames`.
+
+**Blade & Sorcery** : rien à faire. L'appli lit le journal du jeu (`AppData\LocalLow\Warpfrog\BladeAndSorcery\Player.log`) et tes personnages dans `Documents\My Games\BladeAndSorcery`.
 
 **F1 24** : Paramètres → Télémétrie → UDP **activée**, IP **127.0.0.1**, port **20777**, format **2024**. En VR, le jeu a des réglages séparés : vérifie-les aussi une fois en jeu avec le casque.
 
@@ -100,7 +111,7 @@ Ils s'appliquent dès que tu enregistres. En cas d'erreur de syntaxe, une bulle 
 | `showInMenus` | `true` | `false` : rien n'est affiché dans les menus |
 | `buttons` | « Regarder le live » | jusqu'à 2 boutons `{ "label": "…", "url": "https://…" }`. Tu ne vois pas tes propres boutons, seuls les autres les voient |
 
-**Dans chaque section `f1`, `elite`, `ets2`, `ats`, `hogwarts`**
+**Dans chaque section `f1`, `elite`, `ets2`, `ats`, `hogwarts`, `blade`**
 
 | Réglage | Rôle |
 |---|---|
@@ -144,6 +155,16 @@ Ils s'appliquent dès que tu enregistres. En cas d'erreur de syntaxe, une bulle 
 | `showCharacter` | `true` | nom, maison et niveau du personnage |
 | `saveDir` | `""` | dossier `SaveGames`, s'il n'est pas à l'emplacement habituel |
 
+**Blade & Sorcery (`blade`)**
+
+| Réglage | Défaut | Rôle |
+|---|---|---|
+| `showLevel` | `true` | niveau |
+| `showMode` | `true` | mode (Sandbox, Chasse aux cristaux, Survie…) |
+| `showStats` | `true` | ennemis vaincus et morts |
+| `logFile` | `""` | journal `Player.log`, s'il n'est pas à l'emplacement habituel |
+| `saveDir` | `""` | dossier des personnages (`*.chr`), s'il n'est pas à l'emplacement habituel |
+
 Quand un nouveau jeu est ajouté à l'appli, sa section est écrite dans `config.json` au lancement suivant (l'ancien fichier est gardé dans `config.json.bak`).
 
 ## F1 24 avec le bridge des overlays ou SimHub
@@ -167,6 +188,7 @@ Le jeu reste réglé sur 20777. Elite, ETS 2 et ATS ne sont pas concernés : le 
 | `journal introuvable` | indique le dossier dans `elite.journalDir` |
 | `Hogwarts Legacy : en attente de la première sauvegarde` | normal au lancement : le lieu apparaît à la première sauvegarde automatique, ou fais une sauvegarde manuelle |
 | `sauvegardes introuvables` | indique le dossier dans `hogwarts.saveDir` |
+| `Blade & Sorcery : journal introuvable` | indique le fichier dans `blade.logFile` |
 | `lancé, sans télémétrie` (ETS 2 / ATS) | plugin absent, voir « Chaque jeu ». Si `log.txt` parle de révision, le plugin n'est pas en version 1.12 |
 
 Le journal (`log.txt`, menu **Ouvrir le journal**) note chaque présence envoyée et chaque problème.

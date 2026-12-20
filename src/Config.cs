@@ -82,6 +82,24 @@ public sealed class HogwartsConfig : GameConfig
     }
 }
 
+public sealed class BladeConfig : GameConfig
+{
+    /// <summary>Journal Unity du jeu, s'il n'est pas dans AppData\LocalLow\Warpfrog\BladeAndSorcery.</summary>
+    public string LogFile { get; set; } = "";
+    /// <summary>Dossier des personnages (*.chr), s'il n'est pas dans Documents\My Games\BladeAndSorcery\Saves\Default.</summary>
+    public string SaveDir { get; set; } = "";
+    public bool ShowLevel { get; set; } = true;
+    public bool ShowMode { get; set; } = true;
+    public bool ShowStats { get; set; } = true;
+
+    public BladeConfig()
+    {
+        Name = "Blade & Sorcery";
+        Image = "https://cdn.cloudflare.steamstatic.com/steam/apps/629730/library_600x900.jpg";
+        Process = "BladeAndSorcery";
+    }
+}
+
 /// <summary>Réglages lus dans config.json (créé au premier lancement). Explications : README.md.</summary>
 public sealed class Config
 {
@@ -108,6 +126,7 @@ public sealed class Config
         Process = "amtrucks",
     };
     public HogwartsConfig Hogwarts { get; set; } = new();
+    public BladeConfig Blade { get; set; } = new();
 
     /// <summary>Le fichier lu datait de la version « F1 24 seulement ».</summary>
     [JsonIgnore]
