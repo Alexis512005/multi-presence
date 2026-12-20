@@ -1,0 +1,10 @@
+# Réglages, journal et sauvegardes propres à chaque PC
+config.json
+config.json.bak
+log.txt
+# Exécutables : ils sont dans les releases GitHub
+*.exe
+src/bin/
+src/obj/
+# Affiche officielle de F1 24 (droits EA), inutilisée par l'appli
+assets/f1_24.png

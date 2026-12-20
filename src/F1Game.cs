@@ -1,0 +1,220 @@
+namespace MultiPresence;
+
+/// <summary>F1 24 : télémétrie UDP du jeu (format 2024).</summary>
+public sealed class F1Game : IGame
+{
+    readonly ProcessWatcher _process = new("F1 24");
+    readonly int? _portOverride;
+    Config _cfg = new();
+    TelemetryReceiver? _rx;
+    string? _rxError;
+    string _rxKey = "";
+    bool _telemetrySeen;
+    int _formatWarned;
+
+    public F1Game(int? portOverride) => _portOverride = portOverride;
+
+    int Port => _portOverride ?? _cfg.F1.UdpPort;
+
+    public void Configure(Config cfg)
+    {
+        _cfg = cfg;
+        _process.SetName(cfg.F1.Process);
+        string key = cfg.F1.Enabled ? $"{Port}>{string.Join(",", cfg.F1.ForwardTo)}" : "";
+        if (key == _rxKey) return;
+        _rxKey = key;
+        _rx?.Dispose();
+        _rx = null;
+        _rxError = null;
+        if (!cfg.F1.Enabled) return;
+        try { _rx = new TelemetryReceiver(Port, cfg.F1.ForwardTo); }
+        catch (Exception e)
+        {
+            _rxError = $"port UDP {Port} indisponible ({e.Message})";
+            AppLog.Write("❌ Télémétrie F1 24 : " + _rxError);
+        }
+    }
+
+    public GameView Tick(DateTime now)
+    {
+        _process.Check(now);
+        var s = _rx?.Snapshot() ?? new F1State();
+        bool remote = string.IsNullOrWhiteSpace(_cfg.F1.Process);   // console ou autre PC : on se fie aux paquets
+        bool open = remote ? (now - s.LastAnyPacket).TotalSeconds < F1Presence.HoldSec : _process.Running;
+        DateTime? started = remote && open ? s.SessionSeenAt : _process.Started;
+
+        if (!_telemetrySeen && s.LastAnyPacket != default)
+        {
+            _telemetrySeen = true;
+            AppLog.Write("✅ Télémétrie F1 reçue");
+        }
+        bool badFormat = s.Format != 0 && s.Format != 2024;
+        if (badFormat && _formatWarned != s.Format)
+        {
+            _formatWarned = s.Format;
+            AppLog.Write($"⚠️ Télémétrie au format {s.Format} reçue : dans F1 24, règle « Format UDP » sur 2024.");
+        }
+
+        string? warning = null;
+        string status;
+        if (_rxError != null) warning = status = "❌ F1 24 : " + _rxError;
+        else if (badFormat && (now - s.LastAnyPacket).TotalSeconds < 10)
+            warning = status = $"⚠️ F1 24 : format UDP {s.Format} reçu, règle-le sur 2024 dans le jeu";
+        else if (s.HasSession && (now - s.LastTrackPacket).TotalSeconds < F1Presence.LiveSec) status = "F1 24 : en piste";
+        else if ((now - s.LastLobbyPacket).TotalSeconds < F1Presence.LiveSec) status = "F1 24 : salon multijoueur";
+        else status = _telemetrySeen ? "F1 24 : dans les menus" : "F1 24 : lancé, pas encore de télémétrie reçue";
+
+        if (warning == null && _rx is { SharedPort: true })
+            warning = $"Le port UDP {Port} est aussi écouté par une autre appli (bridge des overlays, SimHub…). Voir le README.";
+
+        return new GameView(open, started, F1Presence.Build(s, _cfg, now, open, remote ? null : started), status, warning);
+    }
+
+    public void Dispose() => _rx?.Dispose();
+}
+
+/// <summary>Transforme l'état de la télémétrie en présence Discord.</summary>
+public static class F1Presence
+{
+    /// <summary>Sans paquet depuis LiveSec secondes : plus en piste. Une session reste affichée « en pause » HoldSec secondes.</summary>
+    public const double LiveSec = 4, HoldSec = 90;
+
+    /// <returns>null = effacer la présence (jeu fermé).</returns>
+    public static Presence? Build(F1State s, Config cfg, DateTime now, bool gameOpen, DateTime? gameStart)
+    {
+        bool ok = s.Format == 2024;
+        double sinceTrack = (now - s.LastTrackPacket).TotalSeconds;
+        double sinceLobby = (now - s.LastLobbyPacket).TotalSeconds;
+
+        // Session terminée (événement SEND) : seul le résultat d'une course reste affiché, le reste passe aux menus
+        bool over = s.SessionEnded && !s.Finished;
+        if (ok && s.HasSession && sinceTrack < LiveSec && !over)
+            return Session(s, cfg, now, paused: !s.SessionEnded && (s.GamePaused != 0 || (now - s.LastTimeAdvance).TotalSeconds > 3));
+        if (ok && sinceLobby < LiveSec)
+            return Lobby(s, cfg);
+        if (ok && s.HasSession && !s.SessionEnded && sinceTrack < HoldSec && gameOpen)
+            return Session(s, cfg, now, paused: true);
+        if (gameOpen && cfg.ShowInMenus)
+            return Presence.Menus(cfg, cfg.F1, gameStart);
+        return null;
+    }
+
+    static Presence Base(Config cfg, F1Data.Track? track)
+    {
+        var p = Presence.For(cfg, cfg.F1);
+        if (!cfg.F1.ShowFlags || track == null) return p;
+        if (p.LargeImage != null) { p.SmallImage = $"https://flagcdn.com/w160/{track.Iso}.png"; p.SmallText = track.Circuit; }
+        else p.LargeImage = $"https://flagcdn.com/w640/{track.Iso}.png";
+        return p;
+    }
+
+    static Presence Session(F1State s, Config cfg, DateTime now, bool paused)
+    {
+        var track = F1Data.TrackOf(s.TrackId);
+        var me = s.Me;
+        var p = Base(cfg, track);
+        string what = F1Data.SessionName(s.SessionType, s.Weekend);
+        p.Details = (s.Spectating != 0 ? "Spectateur · " : "") + $"{what} · {track?.Name ?? "circuit inconnu"}";
+
+        var st = new List<string>();
+        string? tyre = cfg.F1.ShowTyres ? F1Data.Tyre(me.VisualTyre) : null;
+        int result = s.Finished ? s.FinalResult : me.ResultStatus;
+        bool done = F1Data.IsRace(s.SessionType) && (s.Finished || result >= 3);
+        if (paused && !done) st.Add("⏸️ En pause");
+
+        if (F1Data.IsRace(s.SessionType))
+        {
+            if (done)
+            {
+                int pos = s.FinalPosition > 0 ? s.FinalPosition : me.Position;
+                int grid = s.FinalGrid > 0 ? s.FinalGrid : me.Grid;
+                st.Add(result switch
+                {
+                    4 or 7 => "Abandon",
+                    5 => "Disqualifié",
+                    6 => "Non classé",
+                    _ => cfg.F1.ShowPosition && pos > 0
+                        ? $"🏁 Arrivée P{pos}" + (grid > 0 ? $" (départ P{grid})" : "")
+                        : "🏁 Course terminée",
+                });
+            }
+            else if (s.SafetyCar == 3)
+            {
+                st.Add("Tour de formation");
+                if (cfg.F1.ShowPosition && me.Grid > 0) st.Add($"départ P{me.Grid}");
+            }
+            else
+            {
+                int cars = s.ActiveCars > 0 ? s.ActiveCars : s.Cars.Count(c => c.Position > 0);
+                if (cfg.F1.ShowPosition && me.Position > 0) st.Add(cars > 0 ? $"P{me.Position}/{cars}" : $"P{me.Position}");
+                if (me.LapNum > 0) st.Add(s.TotalLaps > 0 ? $"Tour {Math.Min(me.LapNum, s.TotalLaps)}/{s.TotalLaps}" : $"Tour {me.LapNum}");
+                if (me.PitStatus > 0) st.Add("🔧 Aux stands");
+                else if (s.SafetyCar == 1) st.Add("🚨 Safety car");
+                else if (s.SafetyCar == 2) st.Add("🚨 VSC");
+                else if (tyre != null) st.Add(tyre);
+            }
+            if (!paused && !done && s.SafetyCar != 3 && cfg.ShowTimer)
+                p.Start = Presence.Unix(now) - (long)s.SessionTime;
+        }
+        else if (F1Data.IsTimeTrial(s.SessionType))
+        {
+            st.Add(cfg.F1.ShowLapTimes && me.BestLapMs > 0 ? $"⏱️ Meilleur tour {F1Data.LapTime(me.BestLapMs)}" : "En piste");
+            if (!paused && cfg.ShowTimer) p.Start = Presence.Unix(s.SessionSeenAt);
+        }
+        else   // essais et qualifications
+        {
+            if (cfg.F1.ShowPosition && me.Position > 0) st.Add($"P{me.Position}");
+            if (cfg.F1.ShowLapTimes && me.BestLapMs > 0) st.Add($"⏱️ {F1Data.LapTime(me.BestLapMs)}");
+            string? status = me.DriverStatus switch
+            {
+                0 => "Au garage",
+                1 => "Tour lancé",
+                2 => "Tour de rentrée",
+                3 => "Tour de sortie",
+                _ => null,
+            };
+            if (me.PitStatus > 0 && me.DriverStatus != 0) status = "🔧 Aux stands";
+            if (status != null) st.Add(status);
+            if (!paused && cfg.ShowTimer && s.TimeLeft > 0) p.End = Presence.Unix(now) + s.TimeLeft;
+        }
+        if (st.Count == 0) st.Add("En piste");
+        p.State = string.Join(" · ", st);
+
+        var lt = new List<string>();
+        if (p.SmallImage == null && track != null) lt.Add(track.Circuit);
+        if (s.Formula == 2) lt.Add("F2");
+        string? mode = F1Data.GameMode(s.GameMode);
+        if (mode != null) lt.Add(mode);
+        if (s.Network != 0 && (mode == null || !(mode.Contains("ligne") || mode.Contains("Multijoueur")))) lt.Add("En ligne");
+        if (cfg.F1.ShowTeam && s.Spectating == 0 && F1Data.Team(me.TeamId, me.MyTeam) is { } team) lt.Add(team);
+        if (cfg.F1.ShowWeather && F1Data.Weather(s.Weather) is { } w) lt.Add($"{w}, piste {s.TrackTemp} °C");
+        p.LargeText = lt.Count > 0 ? string.Join(" · ", lt) : null;
+        return p;
+    }
+
+    static Presence Lobby(F1State s, Config cfg)
+    {
+        var p = Base(cfg, null);
+        p.Details = "Salon multijoueur";
+        if (s.LobbyPlayers > 0) p.State = s.LobbyPlayers == 1 ? "1 joueur" : $"{s.LobbyPlayers} joueurs";
+        p.LargeText = "En ligne";
+        return p;
+    }
+}
+
+/// <summary>Course factice pour « Aperçu sans le jeu ».</summary>
+static class F1Demo
+{
+    public static F1State Race(DateTime now)
+    {
+        var s = new F1State
+        {
+            Format = 2024, HasSession = true, LastAnyPacket = now, LastTrackPacket = now, LastTimeAdvance = now,
+            SessionSeenAt = now.AddMinutes(-31), ActiveCars = 20, PlayerIdx = 0, GameMode = 23,
+            TrackId = 5, SessionType = 15, TotalLaps = 78, SessionTime = 1840, TrackTemp = 41,
+        };
+        var me = s.Cars[0];
+        me.TeamId = 8; me.Position = 3; me.LapNum = 24; me.Grid = 6; me.VisualTyre = 17; me.DriverStatus = 4; me.ResultStatus = 2;
+        return s;
+    }
+}

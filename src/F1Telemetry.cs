@@ -1,0 +1,318 @@
+using System.Buffers.Binary;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Text;
+
+namespace MultiPresence;
+
+public sealed class Car
+{
+    public int Position, LapNum, PitStatus, DriverStatus, ResultStatus, Grid;
+    public int TeamId = 255, Ai = 1, MyTeam, VisualTyre, TyreAge;
+    public uint BestLapMs;
+    public string Name = "";
+    public Car Clone() => (Car)MemberwiseClone();
+}
+
+/// <summary>Ce qu'on sait de la session en cours. Les dates sont en UTC.</summary>
+public sealed class F1State
+{
+    public int Format;
+    public ulong SessionUid;
+    public float SessionTime;
+    public int PlayerIdx;
+    public DateTime LastAnyPacket, LastTrackPacket, LastLobbyPacket, LastTimeAdvance, SessionSeenAt;
+    public bool HasSession, SessionEnded, Finished;
+    public int Weather, TrackTemp, AirTemp, TotalLaps, SessionType, TrackId = -1, Formula, TimeLeft,
+               GamePaused, Spectating, SpecIdx = 255, SafetyCar, Network, GameMode = -1, ActiveCars, LobbyPlayers;
+    public byte[] Weekend = Array.Empty<byte>();
+    public int FinalPosition, FinalGrid, FinalResult;
+    public Car[] Cars = NewCars();
+
+    public static Car[] NewCars() => Enumerable.Range(0, 22).Select(_ => new Car()).ToArray();
+    public Car Me => Cars[PlayerIdx is >= 0 and < 22 ? PlayerIdx : 0];
+
+    public F1State Clone()
+    {
+        var c = (F1State)MemberwiseClone();
+        c.Cars = Cars.Select(x => x.Clone()).ToArray();
+        c.Weekend = (byte[])Weekend.Clone();
+        return c;
+    }
+}
+
+/// <summary>
+/// Décodage des paquets UDP de F1 24 (format 2024). Tailles et positions d'après la
+/// « F1 24 UDP Specification » : en-tête 29 octets, session 753, tours 1285, participants 1350,
+/// état des voitures 1239, classement final 1020, historique 1460, événement 45.
+/// </summary>
+public static class F1Parser
+{
+    public const int Header = 29;
+    const int LapSize = 57, ParticipantSize = 60, StatusSize = 55, FinalSize = 45, LapHistorySize = 14;
+
+    static int U16(ReadOnlySpan<byte> b, int o) => BinaryPrimitives.ReadUInt16LittleEndian(b[o..]);
+    static uint U32(ReadOnlySpan<byte> b, int o) => BinaryPrimitives.ReadUInt32LittleEndian(b[o..]);
+
+    public static void Apply(F1State s, ReadOnlySpan<byte> b, DateTime now)
+    {
+        if (b.Length < Header) return;
+        s.LastAnyPacket = now;
+        s.Format = U16(b, 0);
+        if (s.Format != 2024) return;
+
+        int id = b[6];
+        if (id == 9)   // salon multijoueur
+        {
+            s.LastLobbyPacket = now;
+            s.LobbyPlayers = b.Length > Header ? b[Header] : 0;
+            return;
+        }
+
+        ulong uid = BinaryPrimitives.ReadUInt64LittleEndian(b[7..]);
+        if (uid != 0 && uid != s.SessionUid) NewSession(s, uid, now);
+
+        int player = b[27];
+        if (player < 22) s.PlayerIdx = player;
+        else if (s.Spectating != 0 && s.SpecIdx < 22) s.PlayerIdx = s.SpecIdx;
+
+        // Paquets envoyés seulement en piste : mouvement, session, tours, télémétrie, état
+        if (id <= 2 || id == 6 || id == 7)
+        {
+            s.LastTrackPacket = now;
+            float t = BinaryPrimitives.ReadSingleLittleEndian(b[15..]);
+            if (t != s.SessionTime) { s.SessionTime = t; s.LastTimeAdvance = now; }
+        }
+
+        switch (id)
+        {
+            case 1: Session(s, b); break;
+            case 2: Laps(s, b); break;
+            case 3: Event(s, b); break;
+            case 4: Participants(s, b); break;
+            case 7: Status(s, b); break;
+            case 8: FinalClassification(s, b); break;
+            case 11: History(s, b); break;
+        }
+    }
+
+    static void NewSession(F1State s, ulong uid, DateTime now)
+    {
+        s.SessionUid = uid;
+        s.SessionSeenAt = now;
+        s.SessionTime = 0;
+        s.LastTimeAdvance = now;
+        s.HasSession = s.SessionEnded = s.Finished = false;
+        s.FinalPosition = s.FinalGrid = s.FinalResult = 0;
+        s.ActiveCars = 0;
+        s.Cars = F1State.NewCars();
+    }
+
+    static void Session(F1State s, ReadOnlySpan<byte> b)
+    {
+        const int o = Header;
+        if (b.Length < o + 126) return;
+        s.Weather = b[o];
+        s.TrackTemp = (sbyte)b[o + 1];
+        s.AirTemp = (sbyte)b[o + 2];
+        s.TotalLaps = b[o + 3];
+        s.SessionType = b[o + 6];
+        s.TrackId = (sbyte)b[o + 7];
+        s.Formula = b[o + 8];
+        s.TimeLeft = U16(b, o + 9);
+        s.GamePaused = b[o + 14];
+        s.Spectating = b[o + 15];
+        s.SpecIdx = b[o + 16];
+        s.SafetyCar = b[o + 124];          // après les 21 zones de commissaires
+        s.Network = b[o + 125];
+        if (b.Length > o + 665) s.GameMode = b[o + 665];   // après les 64 prévisions météo et les aides
+        if (b.Length >= o + 716)
+        {
+            int n = Math.Min((int)b[o + 703], 12);
+            s.Weekend = b.Slice(o + 704, n).ToArray();
+        }
+        s.HasSession = true;
+    }
+
+    static void Laps(F1State s, ReadOnlySpan<byte> b)
+    {
+        for (int i = 0; i < 22; i++)
+        {
+            int o = Header + i * LapSize;
+            if (b.Length < o + LapSize) break;
+            var c = s.Cars[i];
+            c.Position = b[o + 32];
+            c.LapNum = b[o + 33];
+            c.PitStatus = b[o + 34];
+            c.Grid = b[o + 43];
+            c.DriverStatus = b[o + 44];
+            c.ResultStatus = b[o + 45];
+        }
+    }
+
+    static void Participants(F1State s, ReadOnlySpan<byte> b)
+    {
+        if (b.Length <= Header) return;
+        s.ActiveCars = b[Header];
+        for (int i = 0; i < 22; i++)
+        {
+            int o = Header + 1 + i * ParticipantSize;
+            if (b.Length < o + ParticipantSize) break;
+            var c = s.Cars[i];
+            c.Ai = b[o];
+            c.TeamId = b[o + 3];
+            c.MyTeam = b[o + 4];
+            var name = b.Slice(o + 7, 48);
+            int z = name.IndexOf((byte)0);
+            c.Name = Encoding.UTF8.GetString(z >= 0 ? name[..z] : name).Trim();
+        }
+    }
+
+    static void Status(F1State s, ReadOnlySpan<byte> b)
+    {
+        for (int i = 0; i < 22; i++)
+        {
+            int o = Header + i * StatusSize;
+            if (b.Length < o + StatusSize) break;
+            s.Cars[i].VisualTyre = b[o + 26];
+            s.Cars[i].TyreAge = b[o + 27];
+        }
+    }
+
+    static void FinalClassification(F1State s, ReadOnlySpan<byte> b)
+    {
+        int o = Header + 1 + s.PlayerIdx * FinalSize;
+        if (b.Length < o + FinalSize) return;
+        s.FinalPosition = b[o];
+        s.FinalGrid = b[o + 2];
+        s.FinalResult = b[o + 5];
+        s.Finished = true;
+    }
+
+    static void History(F1State s, ReadOnlySpan<byte> b)
+    {
+        if (b.Length < Header + 7) return;
+        int idx = b[Header];
+        if (idx >= 22) return;
+        int best = b[Header + 3];   // numéro (1…100) du meilleur tour valide, 0 = aucun
+        int lap = Header + 7 + (best - 1) * LapHistorySize;
+        s.Cars[idx].BestLapMs = best is >= 1 and <= 100 && b.Length >= lap + 4 ? U32(b, lap) : 0;
+    }
+
+    static void Event(F1State s, ReadOnlySpan<byte> b)
+    {
+        if (b.Length < Header + 4) return;
+        var code = Encoding.ASCII.GetString(b.Slice(Header, 4));
+        if (code == "SSTA") s.SessionEnded = false;
+        else if (code == "SEND") s.SessionEnded = true;
+    }
+}
+
+/// <summary>Écoute la télémétrie UDP du jeu et, si demandé, la renvoie telle quelle vers d'autres ports.</summary>
+public sealed class TelemetryReceiver : IDisposable
+{
+    readonly object _gate = new();
+    readonly F1State _state = new();
+    readonly Socket _socket;
+    readonly Socket? _forwardSocket;
+    readonly List<IPEndPoint> _targets = new();
+    readonly Thread _thread;
+    volatile bool _stop;
+
+    public int Port { get; }
+    /// <summary>Une autre appli écoutait déjà ce port au démarrage (bridge des overlays, SimHub…).</summary>
+    public bool SharedPort { get; }
+
+    public TelemetryReceiver(int port, IEnumerable<string> forwardTo)
+    {
+        Port = port;
+        foreach (var target in forwardTo)
+        {
+            if (!TryEndpoint(target, out var ep))
+                AppLog.Write($"⚠️ Renvoi « {target} » ignoré : écris-le sous la forme 127.0.0.1:20778.");
+            else if (ep.Port == port && (IPAddress.IsLoopback(ep.Address) || ep.Address.Equals(IPAddress.Any)))
+                AppLog.Write($"⚠️ Renvoi « {target} » ignoré : c'est le port d'écoute lui-même.");
+            else
+                _targets.Add(ep);
+        }
+
+        try { SharedPort = IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(e => e.Port == port); }
+        catch { /* information facultative */ }
+        if (SharedPort)
+            AppLog.Write($"⚠️ Une autre application écoute déjà le port UDP {port} (bridge des overlays, SimHub…) : voir README, « F1 24 avec le bridge des overlays ou SimHub ».");
+
+        _socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        _socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+        IgnoreConnectionReset(_socket);
+        _socket.ReceiveBufferSize = 1 << 20;
+        try { _socket.Bind(new IPEndPoint(IPAddress.Any, port)); }
+        catch { _socket.Dispose(); throw; }
+
+        if (_targets.Count > 0)
+        {
+            _forwardSocket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            IgnoreConnectionReset(_forwardSocket);
+            AppLog.Write("Renvoi de la télémétrie vers " + string.Join(", ", _targets));
+        }
+
+        _thread = new Thread(Loop) { IsBackground = true, Name = "f1-udp" };
+        _thread.Start();
+        AppLog.Write($"Écoute de la télémétrie F1 24 sur le port UDP {port}");
+    }
+
+    public F1State Snapshot() { lock (_gate) return _state.Clone(); }
+
+    void Loop()
+    {
+        var buffer = new byte[4096];
+        EndPoint from = new IPEndPoint(IPAddress.Any, 0);
+        while (!_stop)
+        {
+            int n;
+            try { n = _socket.ReceiveFrom(buffer, ref from); }
+            catch (SocketException e) when (!_stop && e.SocketErrorCode is SocketError.ConnectionReset or SocketError.MessageSize) { continue; }
+            catch
+            {
+                if (_stop) break;
+                Thread.Sleep(200);
+                continue;
+            }
+
+            if (_forwardSocket != null)
+                foreach (var ep in _targets)
+                {
+                    try { _forwardSocket.SendTo(buffer, 0, n, SocketFlags.None, ep); }
+                    catch { /* destinataire absent : sans importance */ }
+                }
+
+            try { lock (_gate) F1Parser.Apply(_state, buffer.AsSpan(0, n), DateTime.UtcNow); }
+            catch { /* paquet inattendu : ignoré */ }
+        }
+    }
+
+    // Sans ça, Windows signale une « connexion réinitialisée » sur un socket UDP dès qu'un renvoi tombe sur un port fermé
+    static void IgnoreConnectionReset(Socket s)
+    {
+        const int SIO_UDP_CONNRESET = -1744830452;
+        try { s.IOControl(SIO_UDP_CONNRESET, new byte[4], null); } catch { }
+    }
+
+    static bool TryEndpoint(string text, out IPEndPoint ep)
+    {
+        ep = null!;
+        var parts = (text ?? "").Trim().Split(':');
+        if (parts.Length != 2 || !int.TryParse(parts[1], out int port) || port is < 1 or > 65535) return false;
+        string host = parts[0].Equals("localhost", StringComparison.OrdinalIgnoreCase) ? "127.0.0.1" : parts[0];
+        if (!IPAddress.TryParse(host, out var ip)) return false;
+        ep = new IPEndPoint(ip, port);
+        return true;
+    }
+
+    public void Dispose()
+    {
+        _stop = true;
+        try { _socket.Close(); } catch { }
+        try { _forwardSocket?.Close(); } catch { }
+    }
+}

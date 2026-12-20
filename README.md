@@ -1,0 +1,178 @@
+# Multi Presence
+
+Une seule appli qui affiche sur ton profil Discord ce que tu fais dans **F1 24**, **Elite Dangerous**, **Euro Truck Simulator 2**, **American Truck Simulator** et **Hogwarts Legacy**. Rien n'est injecté dans les jeux. Beat Saber n'est pas géré, car un mod s'en charge déjà.
+
+L'appli reconnaît toute seule le jeu lancé. Si plusieurs jeux tournent, le dernier lancé est affiché.
+
+Elle remplace l'ancienne appli « F1 24 Rich Presence ». Si celle-ci tourne encore au premier lancement, Multi Presence propose de la fermer et reprend son réglage « Lancer avec Windows ».
+
+## Ce qui s'affiche
+
+**F1 24**
+
+| Situation | Ligne 1 | Ligne 2 | Chrono |
+|---|---|---|---|
+| Course | `Course · Monaco` (ou `Sprint`) | `P3/20 · Tour 24/78 · 🟡 Mediums`, `🔧 Aux stands`, `🚨 Safety car` / `VSC` | temps écoulé |
+| Fin de course | `Course · Monaco` | `🏁 Arrivée P3 (départ P8)`, `Abandon`, `Disqualifié` | — |
+| Essais / qualifs | `Q3 · Silverstone` | `P2 · ⏱️ 1:26.718 · Tour lancé` (ou `Au garage`) | temps restant |
+| Contre-la-montre | `Contre-la-montre · Spa-Francorchamps` | `⏱️ Meilleur tour 1:44.123` | temps écoulé |
+| Salon en ligne | `Salon multijoueur` | `4 joueurs` | — |
+
+Au survol : drapeau et nom du circuit, mode de jeu, écurie, météo.
+
+**Elite Dangerous**
+
+| Situation | Ligne 1 | Ligne 2 |
+|---|---|---|
+| Amarré | `⚓ Amarré · Jameson Memorial`, `⚓ Amarré · porte-vaisseaux Odyssey` | `Tir · Kestrel Mk II` |
+| Voyage | `🚀 En super-navigation`, `🌌 Saut vers Ratraii` | `Tir · Kestrel Mk II · 2 sauts → Colonia` |
+| Planète | `🪐 Survol · …`, `🪐 Posé · …`, `🚙 En Scarabée VRS · …` | système et vaisseau |
+| À pied | `🚶 À pied · …`, `🧬 Exobiologie · …` | système et vaisseau |
+| Action | `⚔️ En combat`, `⛏️ Minage · …`, `🚕 En navette` | système et vaisseau |
+
+Au survol : nom du CMDR, nom du vaisseau, mode (jeu ouvert, solo, groupe privé), escadrille.
+Le nom d'un porte-vaisseaux n'apparaît que pour le tien ; pour les autres, c'est l'immatriculation.
+
+**Euro Truck Simulator 2 / American Truck Simulator**
+
+| Situation | Ligne 1 | Ligne 2 |
+|---|---|---|
+| Livraison | `🚚 Phoenix → Las Vegas` | `Tracteurs (18 t) · 250 mi restants` |
+| Sans livraison | `🚚 Sans livraison` | `Peterbilt 579` |
+| Sans plugin de télémétrie | `Au volant` | — |
+
+**Hogwarts Legacy**
+
+| Situation | Ligne 1 | Ligne 2 |
+|---|---|---|
+| En jeu | `📍 Poudlard · salle commune de Poufsouffle`, `📍 Pré-au-Lard`, `🧹 Dans les Highlands` | `📜 The Man Behind the Moons`, `🧭 Exploration libre` |
+| Avant la première sauvegarde | `🪄 Elinor Blackwood` | `Poufsouffle · niveau 40` |
+
+Au survol : personnage, maison et niveau.
+Le jeu n'envoie rien en direct : la présence se met à jour à chaque sauvegarde, automatique (toutes les quelques minutes) ou manuelle. Les lieux viennent des noms internes du jeu : seuls ceux dont le nom français est sûr sont affichés en détail, les autres deviennent `Dans les Highlands`. Les quêtes gardent leur titre anglais d'origine.
+
+Dans les menus, tous les jeux affichent `Dans les menus`. Jeu fermé, la présence disparaît.
+
+## Installation
+
+### 1. L'application Discord (une seule fois)
+
+1. Sur <https://discord.com/developers/applications> → **New Application** → **Create**.
+2. Dans **General Information**, copie l'**Application ID**.
+3. Lance **`MultiPresence.exe`**, double-clique sur son icône près de l'horloge et colle l'ID dans `"discordAppId": ""`, puis enregistre.
+
+**Une seule application suffit pour tous les jeux** : l'appli envoie à Discord le nom et l'image de chaque jeu.
+
+Facultatif : sur le portail, tu peux renommer ton application « Multi Presence » et lui donner l'icône `assets\multi-presence.png`.
+
+Clic droit sur l'icône → **Aperçu sans le jeu (1 min)** : ton profil affiche tour à tour F1 24, Elite, ATS et Hogwarts Legacy. Clic droit → **Lancer avec Windows** pour ne plus y penser.
+
+### 2. Chaque jeu
+
+**Elite Dangerous** : rien à faire. L'appli lit le journal que le jeu écrit dans `Parties enregistrées\Frontier Developments\Elite Dangerous`.
+
+**Hogwarts Legacy** : rien à faire. L'appli lit les sauvegardes dans `%LOCALAPPDATA%\Hogwarts Legacy\Saved\SaveGames`.
+
+**F1 24** : Paramètres → Télémétrie → UDP **activée**, IP **127.0.0.1**, port **20777**, format **2024**. En VR, le jeu a des réglages séparés : vérifie-les aussi une fois en jeu avec le casque.
+
+**ETS 2 / ATS** : le jeu ne donne sa télémétrie qu'à un plugin. Sans lui, Discord affiche seulement le jeu, `Au volant` et le chrono. Pour le trajet, la cargaison et la distance :
+
+1. Télécharge `release_v_1_12_1.zip` sur **[scs-sdk-plugin](https://github.com/RenCloud/scs-sdk-plugin/releases)**.
+2. Jeu fermé, copie `Win64\scs-telemetry.dll` dans `…\steamapps\common\American Truck Simulator\bin\win_x64\plugins\` (pareil pour `Euro Truck Simulator 2`). Crée le dossier `plugins` s'il n'existe pas.
+3. Lance le jeu et accepte le message sur les fonctions SDK.
+
+Multi Presence lit le plugin directement, aucun autre programme n'est nécessaire. L'overlay camion utilise le même plugin, mais il lui faut en plus [scs-telemetry-json-service](https://github.com/dichternebel/scs-telemetry-json-service/releases/latest).
+
+### 3. Dans Discord
+
+**Paramètres → Confidentialité des activités → Partager ton activité** doit être activé. Il faut l'appli Discord de bureau, pas la version navigateur.
+
+## Réglages (`config.json`)
+
+Ils s'appliquent dès que tu enregistres. En cas d'erreur de syntaxe, une bulle le signale et les réglages précédents restent actifs. Les textes se mettent toujours entre guillemets.
+
+**Généraux**
+
+| Réglage | Défaut | Rôle |
+|---|---|---|
+| `discordAppId` | `""` | Application ID Discord |
+| `showTimer` | `true` | chrono |
+| `showInMenus` | `true` | `false` : rien n'est affiché dans les menus |
+| `buttons` | « Regarder le live » | jusqu'à 2 boutons `{ "label": "…", "url": "https://…" }`. Tu ne vois pas tes propres boutons, seuls les autres les voient |
+
+**Dans chaque section `f1`, `elite`, `ets2`, `ats`, `hogwarts`**
+
+| Réglage | Rôle |
+|---|---|
+| `enabled` | `false` : l'appli ignore ce jeu |
+| `name` | nom affiché après « Joue à » |
+| `image` | adresse `https://…` d'une image, ou nom d'une image ajoutée dans **Rich Presence → Art Assets** sur le portail Discord. Si l'image n'existe pas, Discord affiche l'icône de l'application. Par défaut : l'affiche Steam du jeu. Un fichier du PC ne peut pas être utilisé directement |
+| `process` | nom du programme du jeu |
+
+**F1 24 (`f1`)**
+
+| Réglage | Défaut | Rôle |
+|---|---|---|
+| `udpPort` | `20777` | port UDP réglé dans le jeu |
+| `forwardTo` | `[]` | renvoi de la télémétrie vers d'autres applis (voir plus bas) |
+| `showFlags`, `showPosition`, `showLapTimes`, `showTyres`, `showTeam`, `showWeather` | `true` | affiche ou masque chaque élément |
+
+**Elite Dangerous (`elite`)**
+
+| Réglage | Défaut | Rôle |
+|---|---|---|
+| `showLocation` | `true` | `false` masque système, planète, station et destination. Utile en jeu ouvert si tu ne veux pas qu'on te retrouve |
+| `showRoute` | `true` | sauts restants et destination |
+| `showShip` | `true` | type et nom du vaisseau |
+| `showCommander` | `true` | nom du CMDR |
+| `journalDir` | `""` | dossier du journal, s'il n'est pas à l'emplacement habituel |
+
+**Camions (`ets2`, `ats`)**
+
+| Réglage | Défaut | Rôle |
+|---|---|---|
+| `showJob` | `true` | trajet, cargaison et distance |
+| `showTruck` | `true` | marque et modèle du camion |
+| `telemetryUrl` | `""` | vide : lit le plugin. Sinon, adresse d'un service de télémétrie à utiliser à la place |
+
+**Hogwarts Legacy (`hogwarts`)**
+
+| Réglage | Défaut | Rôle |
+|---|---|---|
+| `showPlace` | `true` | lieu |
+| `showQuest` | `true` | quête suivie |
+| `showCharacter` | `true` | nom, maison et niveau du personnage |
+| `saveDir` | `""` | dossier `SaveGames`, s'il n'est pas à l'emplacement habituel |
+
+Quand un nouveau jeu est ajouté à l'appli, sa section est écrite dans `config.json` au lancement suivant (l'ancien fichier est gardé dans `config.json.bak`).
+
+## F1 24 avec le bridge des overlays ou SimHub
+
+F1 24 n'envoie sa télémétrie qu'à un seul port. Cette appli la reçoit sur 20777 et en renvoie une copie :
+
+- dans `config.json`, section `f1` : `"forwardTo": ["127.0.0.1:20778"]`
+- l'autre appli écoute sur 20778 : pour le bridge, utilise le raccourci **Lancer-bridge (port 20778)**.
+
+Le jeu reste réglé sur 20777. Elite, ETS 2 et ATS ne sont pas concernés : le bridge et cette appli peuvent les lire en même temps.
+
+## Dépannage
+
+| Message dans le menu de l'icône | Solution |
+|---|---|
+| `mets ton Application ID dans config.json` | étape 1 |
+| `Application ID refusé` | l'ID copié n'est pas le bon |
+| `Discord n'est pas lancé` | ouvre l'appli Discord de bureau |
+| `F1 24 : lancé, pas encore de télémétrie reçue` | vérifie les réglages du jeu, puis entre en piste : il n'envoie rien dans les menus |
+| `F1 24 : format UDP … reçu` | **Format UDP** sur **2024** dans le jeu |
+| `journal introuvable` | indique le dossier dans `elite.journalDir` |
+| `Hogwarts Legacy : en attente de la première sauvegarde` | normal au lancement : le lieu apparaît à la première sauvegarde automatique, ou fais une sauvegarde manuelle |
+| `sauvegardes introuvables` | indique le dossier dans `hogwarts.saveDir` |
+| `lancé, sans télémétrie` (ETS 2 / ATS) | plugin absent, voir « Chaque jeu ». Si `log.txt` parle de révision, le plugin n'est pas en version 1.12 |
+
+Le journal (`log.txt`, menu **Ouvrir le journal**) note chaque présence envoyée et chaque problème.
+
+## Recompiler
+
+`build.bat` recompile l'exe à partir de `src\` (il faut le SDK .NET 10). Quitte l'appli avant.
+
+Pour les tests : `--dry-run` (n'envoie rien à Discord et écrit les présences dans `log.txt`), `--demo`, `--port N` (F1 24), `--config FICHIER`.

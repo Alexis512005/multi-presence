@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MultiPresence</RootNamespace>
+    <AssemblyName>MultiPresence</AssemblyName>
+    <Version>2.3.0</Version>
+    <Product>Multi Presence</Product>
+    <Description>Discord Rich Presence pour F1 24, Elite Dangerous, ETS 2, ATS et Hogwarts Legacy</Description>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- Un seul .exe, qui utilise le runtime .NET 10 (Desktop) déjà installé sur le PC -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="tray.png" LogicalName="tray.png" />
+  </ItemGroup>
+
+</Project>
