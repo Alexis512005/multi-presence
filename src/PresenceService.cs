@@ -13,7 +13,7 @@ public sealed class PresenceService : IDisposable
     Config _cfg;
     Config? _pendingCfg;
     int _demoRequest;
-    readonly (IGame Game, Func<Config, GameConfig> Section)[] _games;
+    readonly (IGame Game, Func<Config, bool> Enabled)[] _games;
     DiscordIpc? _ipc;
     DateTime _nextConnect;
     string? _lastConnectError;
@@ -35,14 +35,15 @@ public sealed class PresenceService : IDisposable
     {
         _cfg = cfg;
         _dryRun = dryRun;
-        _games = new (IGame, Func<Config, GameConfig>)[]
+        _games = new (IGame, Func<Config, bool>)[]
         {
-            (new F1Game(f1Port), c => c.F1),
-            (new EliteGame(), c => c.Elite),
-            (new TruckGame("Euro Truck Simulator 2", miles: false, c => c.Ets2), c => c.Ets2),
-            (new TruckGame("American Truck Simulator", miles: true, c => c.Ats), c => c.Ats),
-            (new HogwartsGame(), c => c.Hogwarts),
-            (new BladeGame(), c => c.Blade),
+            (new F1Game(f1Port), c => c.F1.Enabled),
+            (new EliteGame(), c => c.Elite.Enabled),
+            (new TruckGame("Euro Truck Simulator 2", miles: false, c => c.Ets2), c => c.Ets2.Enabled),
+            (new TruckGame("American Truck Simulator", miles: true, c => c.Ats), c => c.Ats.Enabled),
+            (new HogwartsGame(), c => c.Hogwarts.Enabled),
+            (new BladeGame(), c => c.Blade.Enabled),
+            (new OtherGames(), _ => true),   // chaque jeu a son propre « enabled »
         };
     }
 
@@ -92,13 +93,13 @@ public sealed class PresenceService : IDisposable
         }
 
         // Plusieurs jeux ouverts : le dernier lancé passe devant, sauf s'il n'a rien à afficher
-        var views = _games.Where(g => g.Section(_cfg).Enabled).Select(g => SafeTick(g.Game, now)).ToList();
+        var views = _games.Where(g => g.Enabled(_cfg)).Select(g => SafeTick(g.Game, now)).ToList();
         var open = views.Where(v => v.Open).OrderByDescending(v => v.Started ?? DateTime.MinValue).ToList();
         var active = open.FirstOrDefault(v => v.Presence != null) ?? open.FirstOrDefault();
         var presence = active?.Presence;
 
         bool demo = now < _demoUntil;
-        if (demo) presence = DemoScene((int)((now - _demoStart).TotalSeconds / 12), now);
+        if (demo) presence = DemoScene((int)((now - _demoStart).TotalSeconds / 10), now);
 
         GameStatus = (active?.Status ?? "Aucun jeu lancé") + (demo ? " · aperçu en cours" : "");
         Warning = views.Select(v => v.Warning).FirstOrDefault(w => w != null) ?? DiscordWarning();
@@ -124,7 +125,8 @@ public sealed class PresenceService : IDisposable
         1 => ElitePresence.Build(EliteDemo.Travel(), _cfg, now, now.AddMinutes(-52)),
         2 => TruckPresence.Build(TruckDemo.Delivery(), _cfg, _cfg.Ats, miles: true, now.AddMinutes(-17)),
         3 => HogwartsPresence.Build(HogwartsDemo.Castle(), _cfg, fresh: true, now.AddMinutes(-33)),
-        _ => BladePresence.Build(BladeDemo.Fight(), BladeDemo.Names(), _cfg, now.AddMinutes(-21)),
+        4 => BladePresence.Build(BladeDemo.Fight(), BladeDemo.Names(), _cfg, now.AddMinutes(-21)),
+        _ => _cfg.Others.TryGetValue("sniperElite4", out var sniper) ? OtherGames.Build(sniper, _cfg, SniperElite4.Name("M03_Viaduct.pc_entdata"), now.AddMinutes(-38)) : null,
     };
 
     string? DiscordWarning() => _ipc == null && _lastConnectError != null && _lastConnectError.StartsWith("Application ID refusé")

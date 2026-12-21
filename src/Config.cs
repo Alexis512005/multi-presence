@@ -100,6 +100,12 @@ public sealed class BladeConfig : GameConfig
     }
 }
 
+/// <summary>Jeu reconnu à son programme, sans détail particulier. Process accepte plusieurs noms (virgules) et *.</summary>
+public sealed class OtherGameConfig : GameConfig
+{
+    public string Text { get; set; } = "";
+}
+
 /// <summary>Réglages lus dans config.json (créé au premier lancement). Explications : README.md.</summary>
 public sealed class Config
 {
@@ -127,6 +133,31 @@ public sealed class Config
     };
     public HogwartsConfig Hogwarts { get; set; } = new();
     public BladeConfig Blade { get; set; } = new();
+    /// <summary>Autres jeux, par identifiant. On peut en ajouter dans config.json.</summary>
+    public Dictionary<string, OtherGameConfig> Others { get; set; } = new()
+    {
+        ["sniperElite"] = Sniper("Sniper Elite", 3700, "SniperElite"),
+        ["sniperEliteV2"] = Sniper("Sniper Elite V2", 63380, "SniperEliteV2"),
+        ["sniperEliteV2Remastered"] = Sniper("Sniper Elite V2 Remastered", 728740, "SEV2_Remastered"),
+        ["sniperElite3"] = Sniper("Sniper Elite 3", 238090, "SniperElite3*"),
+        ["sniperElite4"] = Sniper("Sniper Elite 4", 312660, "SniperElite4*"),
+        ["sniperElite5"] = Sniper("Sniper Elite 5", 1029690, "sniper5_*, sniperelite5"),
+        ["sniperEliteResistance"] = Sniper("Sniper Elite: Resistance", 2169200, "sniperresistance*"),
+        ["sniperEliteVR"] = Sniper("Sniper Elite VR", 752480, "SniperEliteVR"),
+        ["naziZombieArmy"] = Sniper("Sniper Elite: Nazi Zombie Army", 227100, "NZA"),
+        ["naziZombieArmy2"] = Sniper("Sniper Elite: Nazi Zombie Army 2", 247910, "NZA2, ZA2"),
+        ["sniperGhostWarrior"] = Sniper("Sniper: Ghost Warrior", 34830, "Sniper_x86"),
+        ["sniperGhostWarrior2"] = Sniper("Sniper Ghost Warrior 2", 34870, "SniperGhostWarrior2"),
+        ["sniperGhostWarrior3"] = Sniper("Sniper Ghost Warrior 3", 368070, "SGW3"),
+        ["sniperGhostWarriorContracts"] = Sniper("Sniper Ghost Warrior Contracts", 973580, "SGWContracts"),
+        ["sniperGhostWarriorContracts2"] = Sniper("Sniper Ghost Warrior Contracts 2", 1338770, "SGWContracts2"),
+    };
+
+    static OtherGameConfig Sniper(string name, int steamApp, string process) => new()
+    {
+        Name = name, Process = process, Text = "🎯 En jeu",
+        Image = $"https://cdn.cloudflare.steamstatic.com/steam/apps/{steamApp}/library_600x900.jpg",
+    };
 
     /// <summary>Le fichier lu datait de la version « F1 24 seulement ».</summary>
     [JsonIgnore]
@@ -240,7 +271,14 @@ public sealed class Config
                 foreach (var (k, v) in given.ToList())
                 {
                     var name = section.FirstOrDefault(p => p.Key.Equals(k, StringComparison.OrdinalIgnoreCase)).Key;
-                    if (name != null && v != null) section[name] = v.DeepClone();
+                    if (v == null) continue;
+                    if (name != null && section[name] is JsonObject game && v is JsonObject fields)   // un jeu de « others »
+                    {
+                        foreach (var (field, x) in fields.ToList())
+                            if (x != null) game[game.FirstOrDefault(p => p.Key.Equals(field, StringComparison.OrdinalIgnoreCase)).Key ?? field] = x.DeepClone();
+                    }
+                    else if (name != null) section[name] = v.DeepClone();
+                    else if (target.Key == "others" && v is JsonObject) section[k] = v.DeepClone();   // jeu ajouté par l'utilisateur
                 }
             }
             else merged[target.Key] = value.DeepClone();

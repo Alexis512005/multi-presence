@@ -8,9 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>MultiPresence</RootNamespace>
     <AssemblyName>MultiPresence</AssemblyName>
-    <Version>2.4.0</Version>
+    <Version>2.5.0</Version>
     <Product>Multi Presence</Product>
-    <Description>Discord Rich Presence pour F1 24, Elite Dangerous, ETS 2, ATS, Hogwarts Legacy et Blade &amp; Sorcery</Description>
+    <Description>Discord Rich Presence pour F1 24, Elite Dangerous, ETS 2, ATS, Hogwarts Legacy, Blade &amp; Sorcery et d'autres jeux</Description>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- Un seul .exe, qui utilise le runtime .NET 10 (Desktop) déjà installé sur le PC -->
