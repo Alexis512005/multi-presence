@@ -11,6 +11,7 @@ public sealed class Car
     public int Position, LapNum, PitStatus, DriverStatus, ResultStatus, Grid;
     public int TeamId = 255, Ai = 1, MyTeam, VisualTyre, TyreAge;
     public uint BestLapMs;
+    public float LapDistance;
     public string Name = "";
     public Car Clone() => (Car)MemberwiseClone();
 }
@@ -23,9 +24,11 @@ public sealed class F1State
     public float SessionTime;
     public int PlayerIdx;
     public DateTime LastAnyPacket, LastTrackPacket, LastLobbyPacket, LastTimeAdvance, SessionSeenAt;
-    public bool HasSession, SessionEnded, Finished;
+    public bool HasSession, SessionEnded, Finished, Chequered;
+    /// <summary>Course menée à son terme (ou abandon) : le jeu n'envoie alors plus rien en piste. default = en cours, ou quittée avant la fin.</summary>
+    public DateTime RaceEndedAt;
     public int Weather, TrackTemp, AirTemp, TotalLaps, SessionType, TrackId = -1, Formula, TimeLeft,
-               GamePaused, Spectating, SpecIdx = 255, SafetyCar, Network, GameMode = -1, ActiveCars, LobbyPlayers;
+               TrackLength, GamePaused, Spectating, SpecIdx = 255, SafetyCar, Network, GameMode = -1, ActiveCars, LobbyPlayers;
     public byte[] Weekend = Array.Empty<byte>();
     public int FinalPosition, FinalGrid, FinalResult;
     public Car[] Cars = NewCars();
@@ -66,6 +69,7 @@ public static class F1Parser
         if (id == 9)   // salon multijoueur
         {
             s.LastLobbyPacket = now;
+            s.RaceEndedAt = default;   // de retour au salon : le résultat n'est plus d'actualité
             s.LobbyPlayers = b.Length > Header ? b[Header] : 0;
             return;
         }
@@ -89,10 +93,10 @@ public static class F1Parser
         {
             case 1: Session(s, b); break;
             case 2: Laps(s, b); break;
-            case 3: Event(s, b); break;
+            case 3: Event(s, b, now); break;
             case 4: Participants(s, b); break;
             case 7: Status(s, b); break;
-            case 8: FinalClassification(s, b); break;
+            case 8: FinalClassification(s, b, now); break;
             case 11: History(s, b); break;
         }
     }
@@ -103,10 +107,17 @@ public static class F1Parser
         s.SessionSeenAt = now;
         s.SessionTime = 0;
         s.LastTimeAdvance = now;
-        s.HasSession = s.SessionEnded = s.Finished = false;
+        s.HasSession = false;
+        ClearEnd(s);
         s.FinalPosition = s.FinalGrid = s.FinalResult = 0;
         s.ActiveCars = 0;
         s.Cars = F1State.NewCars();
+    }
+
+    static void ClearEnd(F1State s)
+    {
+        s.SessionEnded = s.Finished = s.Chequered = false;
+        s.RaceEndedAt = default;
     }
 
     static void Session(F1State s, ReadOnlySpan<byte> b)
@@ -117,6 +128,7 @@ public static class F1Parser
         s.TrackTemp = (sbyte)b[o + 1];
         s.AirTemp = (sbyte)b[o + 2];
         s.TotalLaps = b[o + 3];
+        s.TrackLength = U16(b, o + 4);
         s.SessionType = b[o + 6];
         s.TrackId = (sbyte)b[o + 7];
         s.Formula = b[o + 8];
@@ -142,6 +154,7 @@ public static class F1Parser
             int o = Header + i * LapSize;
             if (b.Length < o + LapSize) break;
             var c = s.Cars[i];
+            c.LapDistance = BinaryPrimitives.ReadSingleLittleEndian(b[(o + 20)..]);
             c.Position = b[o + 32];
             c.LapNum = b[o + 33];
             c.PitStatus = b[o + 34];
@@ -180,7 +193,7 @@ public static class F1Parser
         }
     }
 
-    static void FinalClassification(F1State s, ReadOnlySpan<byte> b)
+    static void FinalClassification(F1State s, ReadOnlySpan<byte> b, DateTime now)
     {
         int o = Header + 1 + s.PlayerIdx * FinalSize;
         if (b.Length < o + FinalSize) return;
@@ -188,6 +201,7 @@ public static class F1Parser
         s.FinalGrid = b[o + 2];
         s.FinalResult = b[o + 5];
         s.Finished = true;
+        if (F1Data.IsRace(s.SessionType) && s.RaceEndedAt == default) s.RaceEndedAt = now;
     }
 
     static void History(F1State s, ReadOnlySpan<byte> b)
@@ -200,12 +214,26 @@ public static class F1Parser
         s.Cars[idx].BestLapMs = best is >= 1 and <= 100 && b.Length >= lap + 4 ? U32(b, lap) : 0;
     }
 
-    static void Event(F1State s, ReadOnlySpan<byte> b)
+    static void Event(F1State s, ReadOnlySpan<byte> b, DateTime now)
     {
         if (b.Length < Header + 4) return;
         var code = Encoding.ASCII.GetString(b.Slice(Header, 4));
-        if (code == "SSTA") s.SessionEnded = false;
-        else if (code == "SEND") s.SessionEnded = true;
+        if (code == "SSTA") ClearEnd(s);
+        else if (code == "CHQF") s.Chequered = true;
+        else if (code == "SEND")
+        {
+            s.SessionEnded = true;
+            if (F1Data.IsRace(s.SessionType) && s.RaceEndedAt == default && RaceDone(s)) s.RaceEndedAt = now;
+        }
+    }
+
+    // SEND arrive au passage de la ligne, avant le classement officiel, mais aussi quand on quitte en pleine course
+    static bool RaceDone(F1State s)
+    {
+        var me = s.Me;
+        return s.Finished || s.Chequered || me.ResultStatus >= 3
+            || (s.TotalLaps > 0 && (me.LapNum > s.TotalLaps
+                || (me.LapNum == s.TotalLaps && s.TrackLength > 0 && me.LapDistance > s.TrackLength * 0.95f)));
     }
 }
 

@@ -13,7 +13,7 @@ Elle remplace l'ancienne appli « F1 24 Rich Presence ». Si celle-ci tourne enc
 | Situation | Ligne 1 | Ligne 2 | Chrono |
 |---|---|---|---|
 | Course | `Course · Monaco` (ou `Sprint`) | `P3/20 · Tour 24/78 · 🟡 Mediums`, `🔧 Aux stands`, `🚨 Safety car` / `VSC` | temps écoulé |
-| Fin de course | `Course · Monaco` | `🏁 Arrivée P3 (départ P8)`, `Abandon`, `Disqualifié` | — |
+| Fin de course (5 minutes, ou jusqu'à la session suivante) | `Course · Monaco` | `🏁 Arrivée P3 (départ P8)`, `Abandon`, `Disqualifié` | — |
 | Essais / qualifs | `Q3 · Silverstone` | `P2 · ⏱️ 1:26.718 · Tour lancé` (ou `Au garage`) | temps restant |
 | Contre-la-montre | `Contre-la-montre · Spa-Francorchamps` | `⏱️ Meilleur tour 1:44.123` | temps écoulé |
 | Salon en ligne | `Salon multijoueur` | `4 joueurs` | — |

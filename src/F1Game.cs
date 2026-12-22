@@ -11,6 +11,7 @@ public sealed class F1Game : IGame
     string _rxKey = "";
     bool _telemetrySeen;
     int _formatWarned;
+    (ulong Uid, bool Ended, bool Finished) _end;
 
     public F1Game(int? portOverride) => _portOverride = portOverride;
 
@@ -48,6 +49,12 @@ public sealed class F1Game : IGame
             _telemetrySeen = true;
             AppLog.Write("✅ Télémétrie F1 reçue");
         }
+        if (_end != (s.SessionUid, s.SessionEnded, s.Finished))
+        {
+            if (s.HasSession && (s.SessionEnded || s.Finished))
+                AppLog.Write($"F1 24, fin de session : SEND {(s.SessionEnded ? "reçu" : "non reçu")}, damier {(s.Chequered ? "oui" : "non")}, classement {(s.Finished ? $"P{s.FinalPosition} (résultat {s.FinalResult})" : "non reçu")}, tour {s.Me.LapNum}/{s.TotalLaps}, P{s.Me.Position}, état {s.Me.ResultStatus}");
+            _end = (s.SessionUid, s.SessionEnded, s.Finished);
+        }
         bool badFormat = s.Format != 0 && s.Format != 2024;
         if (badFormat && _formatWarned != s.Format)
         {
@@ -62,6 +69,7 @@ public sealed class F1Game : IGame
             warning = status = $"⚠️ F1 24 : format UDP {s.Format} reçu, règle-le sur 2024 dans le jeu";
         else if (s.HasSession && (now - s.LastTrackPacket).TotalSeconds < F1Presence.LiveSec) status = "F1 24 : en piste";
         else if ((now - s.LastLobbyPacket).TotalSeconds < F1Presence.LiveSec) status = "F1 24 : salon multijoueur";
+        else if (F1Presence.ShowsResult(s, now)) status = "F1 24 : course terminée";
         else status = _telemetrySeen ? "F1 24 : dans les menus" : "F1 24 : lancé, pas encore de télémétrie reçue";
 
         if (warning == null && _rx is { SharedPort: true })
@@ -78,6 +86,11 @@ public static class F1Presence
 {
     /// <summary>Sans paquet depuis LiveSec secondes : plus en piste. Une session reste affichée « en pause » HoldSec secondes.</summary>
     public const double LiveSec = 4, HoldSec = 90;
+    /// <summary>Après l'arrivée, le jeu n'envoie plus rien : le résultat reste affiché ce temps-là, sauf nouvelle session ou salon.</summary>
+    public const double ResultSec = 300;
+
+    public static bool ShowsResult(F1State s, DateTime now) =>
+        s.HasSession && F1Data.IsRace(s.SessionType) && s.RaceEndedAt != default && (now - s.RaceEndedAt).TotalSeconds < ResultSec;
 
     /// <returns>null = effacer la présence (jeu fermé).</returns>
     public static Presence? Build(F1State s, Config cfg, DateTime now, bool gameOpen, DateTime? gameStart)
@@ -87,13 +100,15 @@ public static class F1Presence
         double sinceLobby = (now - s.LastLobbyPacket).TotalSeconds;
 
         // Session terminée (événement SEND) : seul le résultat d'une course reste affiché, le reste passe aux menus
-        bool over = s.SessionEnded && !s.Finished;
+        bool over = s.SessionEnded && !s.Finished && s.RaceEndedAt == default;
         if (ok && s.HasSession && sinceTrack < LiveSec && !over)
             return Session(s, cfg, now, paused: !s.SessionEnded && (s.GamePaused != 0 || (now - s.LastTimeAdvance).TotalSeconds > 3));
         if (ok && sinceLobby < LiveSec)
             return Lobby(s, cfg);
         if (ok && s.HasSession && !s.SessionEnded && sinceTrack < HoldSec && gameOpen)
             return Session(s, cfg, now, paused: true);
+        if (ok && gameOpen && ShowsResult(s, now))
+            return Session(s, cfg, now, paused: false);
         if (gameOpen && cfg.ShowInMenus)
             return Presence.Menus(cfg, cfg.F1, gameStart);
         return null;
@@ -119,7 +134,7 @@ public static class F1Presence
         var st = new List<string>();
         string? tyre = cfg.F1.ShowTyres ? F1Data.Tyre(me.VisualTyre) : null;
         int result = s.Finished ? s.FinalResult : me.ResultStatus;
-        bool done = F1Data.IsRace(s.SessionType) && (s.Finished || result >= 3);
+        bool done = F1Data.IsRace(s.SessionType) && (s.Finished || result >= 3 || s.RaceEndedAt != default);
         if (paused && !done) st.Add("⏸️ En pause");
 
         if (F1Data.IsRace(s.SessionType))
