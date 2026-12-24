@@ -13,7 +13,13 @@ public sealed class OtherGames : IGame
     sealed record Entry(string Key, OtherGameConfig Cfg, Regex Pattern);
 
     readonly HashSet<string> _open = new();
-    readonly SniperElite4 _se4 = new();
+    // Jeux dont les sauvegardes donnent des détails, par identifiant
+    readonly Dictionary<string, IGameDetails> _details = new()
+    {
+        ["sniperElite4"] = new SniperElite4(),
+        ["jediFallenOrder"] = new JediSaves("JediFallenOrder"),
+        ["jediSurvivor"] = new JediSaves("JediSurvivor"),
+    };
     Config _cfg = new();
     List<Entry> _entries = new();
     Entry? _current;
@@ -45,14 +51,16 @@ public sealed class OtherGames : IGame
         if (now >= _next) { _next = now.AddSeconds(3); Scan(); }
         if (_current is not { } g) return new GameView(false, null, null, "");
 
-        string? mission = g.Key == "sniperElite4" ? _se4.Mission(_started, now) : null;
-        return new GameView(true, _started, Build(g.Cfg, _cfg, mission, _started), g.Cfg.Name + " : en jeu");
+        var details = _details.GetValueOrDefault(g.Key)?.Read(_started, now);
+        return new GameView(true, _started, Build(g.Cfg, _cfg, details, _started), g.Cfg.Name + " : en jeu");
     }
 
-    public static Presence Build(OtherGameConfig game, Config cfg, string? mission, DateTime? started)
+    public static Presence Build(OtherGameConfig game, Config cfg, GameDetails? details, DateTime? started)
     {
         string text = string.IsNullOrWhiteSpace(game.Text) ? "En jeu" : game.Text.Trim();
-        return Presence.Menus(cfg, game, started, mission != null ? "🎯 " + mission : text);
+        var p = Presence.Menus(cfg, game, started, details?.Line1 ?? text);
+        p.State = details?.Line2;
+        return p;
     }
 
     void Scan()
@@ -88,7 +96,7 @@ public sealed class OtherGames : IGame
 /// Sniper Elite 4 : chaque sauvegarde de mission (slotN.sav) commence par le nom interne de la carte.
 /// Seules les sauvegardes écrites depuis le lancement du jeu comptent.
 /// </summary>
-public sealed class SniperElite4
+public sealed class SniperElite4 : IGameDetails
 {
     static readonly string[] Missions =
     {
@@ -103,6 +111,8 @@ public sealed class SniperElite4
 
     public SniperElite4(string? root = null) => _root = root
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SniperElite4", "PC_ProfileSaves");
+
+    public GameDetails? Read(DateTime? gameStart, DateTime now) => Mission(gameStart, now) is { } m ? new GameDetails("🎯 " + m) : null;
 
     public string? Mission(DateTime? gameStart, DateTime now)
     {

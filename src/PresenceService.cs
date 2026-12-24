@@ -88,7 +88,7 @@ public sealed class PresenceService : IDisposable
         if (Interlocked.Exchange(ref _demoRequest, 0) == 1)
         {
             _demoStart = now;
-            _demoUntil = now.AddSeconds(60);
+            _demoUntil = now.AddSeconds(63);
             AppLog.Write("Aperçu sans le jeu (1 min)");
         }
 
@@ -99,7 +99,7 @@ public sealed class PresenceService : IDisposable
         var presence = active?.Presence;
 
         bool demo = now < _demoUntil;
-        if (demo) presence = DemoScene((int)((now - _demoStart).TotalSeconds / 10), now);
+        if (demo) presence = DemoScene((int)((now - _demoStart).TotalSeconds / 9), now);
 
         GameStatus = (active?.Status ?? "Aucun jeu lancé") + (demo ? " · aperçu en cours" : "");
         Warning = views.Select(v => v.Warning).FirstOrDefault(w => w != null) ?? DiscordWarning();
@@ -126,8 +126,12 @@ public sealed class PresenceService : IDisposable
         2 => TruckPresence.Build(TruckDemo.Delivery(), _cfg, _cfg.Ats, miles: true, now.AddMinutes(-17)),
         3 => HogwartsPresence.Build(HogwartsDemo.Castle(), _cfg, fresh: true, now.AddMinutes(-33)),
         4 => BladePresence.Build(BladeDemo.Fight(), BladeDemo.Names(), _cfg, now.AddMinutes(-21)),
-        _ => _cfg.Others.TryGetValue("sniperElite4", out var sniper) ? OtherGames.Build(sniper, _cfg, SniperElite4.Name("M03_Viaduct.pc_entdata"), now.AddMinutes(-38)) : null,
+        5 => DemoOther("sniperElite4", new GameDetails("🎯 Viaduc de Regilino"), now.AddMinutes(-38)),
+        _ => DemoOther("jediSurvivor", new GameDetails("📍 Koboh", "18 h de jeu"), now.AddMinutes(-44)),
     };
+
+    Presence? DemoOther(string key, GameDetails details, DateTime start) =>
+        _cfg.Others.TryGetValue(key, out var game) ? OtherGames.Build(game, _cfg, details, start) : null;
 
     string? DiscordWarning() => _ipc == null && _lastConnectError != null && _lastConnectError.StartsWith("Application ID refusé")
         ? "Discord refuse l'Application ID de config.json : vérifie-le (README, étape 1)."

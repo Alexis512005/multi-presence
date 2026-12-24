@@ -1,6 +1,6 @@
 # Multi Presence
 
-Une seule appli qui affiche sur ton profil Discord ce que tu fais dans **F1 24**, **Elite Dangerous**, **Euro Truck Simulator 2**, **American Truck Simulator**, **Hogwarts Legacy**, **Blade & Sorcery**, les **Sniper Elite** et les **Sniper Ghost Warrior**. Tu peux aussi ajouter tes propres jeux. Rien n'est injecté dans les jeux. Beat Saber n'est pas géré, car un mod s'en charge déjà.
+Une seule appli qui affiche sur ton profil Discord ce que tu fais dans **F1 24**, **Elite Dangerous**, **Euro Truck Simulator 2**, **American Truck Simulator**, **Hogwarts Legacy**, **Blade & Sorcery**, **Star Wars Jedi: Fallen Order** et **Survivor**, les **Sniper Elite** et les **Sniper Ghost Warrior**. Tu peux aussi ajouter tes propres jeux. Rien n'est injecté dans les jeux. Beat Saber n'est pas géré, car un mod s'en charge déjà.
 
 L'appli reconnaît toute seule le jeu lancé. Si plusieurs jeux tournent, le dernier lancé est affiché.
 
@@ -60,6 +60,16 @@ Le jeu n'envoie rien en direct : la présence se met à jour à chaque sauvegard
 Au survol : ennemis vaincus et morts du personnage joué (mis à jour en quittant un niveau).
 Les noms des niveaux viennent des textes français du jeu. Les niveaux ajoutés par des mods gardent le nom donné par leur auteur.
 
+**Star Wars Jedi: Fallen Order et Survivor**
+
+| Situation | Ligne 1 | Ligne 2 |
+|---|---|---|
+| Fallen Order | `📍 Ilum · Cavernes de cristal` | `Histoire terminée` |
+| Survivor | `📍 Koboh`, `📍 Jedha`, `🌌 Dans l'hyperespace` | `Nouvelle partie + · 10 h de jeu` |
+| Avant la première sauvegarde | `En jeu` | — |
+
+La planète vient des sauvegardes : elle se met à jour quand le jeu sauvegarde, par exemple à un point de méditation. Fallen Order donne la zone dans la langue du jeu, Survivor seulement la planète.
+
 **Sniper Elite et Sniper Ghost Warrior**
 
 | Situation | Ligne 1 |
@@ -84,7 +94,7 @@ Dans les menus, les autres jeux affichent `Dans les menus`. Jeu fermé, la prés
 
 Facultatif : sur le portail, tu peux renommer ton application « Multi Presence » et lui donner l'icône `assets\multi-presence.png`.
 
-Clic droit sur l'icône → **Aperçu sans le jeu (1 min)** : ton profil affiche tour à tour F1 24, Elite, ATS, Hogwarts Legacy, Blade & Sorcery et Sniper Elite 4. Clic droit → **Lancer avec Windows** pour ne plus y penser.
+Clic droit sur l'icône → **Aperçu sans le jeu (1 min)** : ton profil affiche tour à tour F1 24, Elite, ATS, Hogwarts Legacy, Blade & Sorcery, Sniper Elite 4 et Jedi: Survivor. Clic droit → **Lancer avec Windows** pour ne plus y penser.
 
 ### 2. Chaque jeu
 
@@ -94,7 +104,7 @@ Clic droit sur l'icône → **Aperçu sans le jeu (1 min)** : ton profil affiche
 
 **Blade & Sorcery** : rien à faire. L'appli lit le journal du jeu (`AppData\LocalLow\Warpfrog\BladeAndSorcery\Player.log`) et tes personnages dans `Documents\My Games\BladeAndSorcery`.
 
-**Sniper Elite, Sniper Ghost Warrior** : rien à faire.
+**Star Wars Jedi, Sniper Elite, Sniper Ghost Warrior** : rien à faire.
 
 **F1 24** : Paramètres → Télémétrie → UDP **activée**, IP **127.0.0.1**, port **20777**, format **2024**. En VR, le jeu a des réglages séparés : vérifie-les aussi une fois en jeu avec le casque.
 
@@ -179,7 +189,7 @@ Ils s'appliquent dès que tu enregistres. En cas d'erreur de syntaxe, une bulle 
 
 **Autres jeux (`others`)**
 
-Les Sniper sont dans cette section, un bloc par jeu. Tu peux y ajouter n'importe quel jeu :
+Les Star Wars Jedi et les Sniper sont dans cette section, un bloc par jeu. Tu peux y ajouter n'importe quel jeu :
 
 ```json
 "others": {

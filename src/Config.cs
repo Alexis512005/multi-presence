@@ -136,6 +136,8 @@ public sealed class Config
     /// <summary>Autres jeux, par identifiant. On peut en ajouter dans config.json.</summary>
     public Dictionary<string, OtherGameConfig> Others { get; set; } = new()
     {
+        ["jediFallenOrder"] = Steam("Star Wars Jedi: Fallen Order", 1172380, "starwarsjedifallenorder"),
+        ["jediSurvivor"] = Steam("Star Wars Jedi: Survivor", 1774580, "JediSurvivor"),
         ["sniperElite"] = Sniper("Sniper Elite", 3700, "SniperElite"),
         ["sniperEliteV2"] = Sniper("Sniper Elite V2", 63380, "SniperEliteV2"),
         ["sniperEliteV2Remastered"] = Sniper("Sniper Elite V2 Remastered", 728740, "SEV2_Remastered"),
@@ -153,9 +155,11 @@ public sealed class Config
         ["sniperGhostWarriorContracts2"] = Sniper("Sniper Ghost Warrior Contracts 2", 1338770, "SGWContracts2"),
     };
 
-    static OtherGameConfig Sniper(string name, int steamApp, string process) => new()
+    static OtherGameConfig Sniper(string name, int steamApp, string process) => Steam(name, steamApp, process, "🎯 En jeu");
+
+    static OtherGameConfig Steam(string name, int steamApp, string process, string text = "En jeu") => new()
     {
-        Name = name, Process = process, Text = "🎯 En jeu",
+        Name = name, Process = process, Text = text,
         Image = $"https://cdn.cloudflare.steamstatic.com/steam/apps/{steamApp}/library_600x900.jpg",
     };
 
@@ -288,6 +292,8 @@ public sealed class Config
         // Jeu ajouté depuis : sa section est écrite dans le fichier pour qu'on puisse la régler
         cfg.NewSections = merged.Where(p => p.Value is JsonObject && !root.Any(r => r.Key.Equals(p.Key, StringComparison.OrdinalIgnoreCase)))
             .Select(p => p.Key).ToList();
+        if (root["others"] is JsonObject known && merged["others"] is JsonObject all)
+            cfg.NewSections.AddRange(all.Where(p => !known.Any(k => k.Key.Equals(p.Key, StringComparison.OrdinalIgnoreCase))).Select(p => p.Key));
         return cfg;
     }
 
