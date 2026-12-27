@@ -21,6 +21,10 @@ public sealed class PresenceService : IDisposable
     Presence? _shown;
     DateTime _lastSend;
     bool _force;
+    DateTime _carouselStart;
+    bool _carousel;
+    int _page;
+    readonly Dictionary<int, string> _loggedPages = new();
     DateTime _demoStart, _demoUntil;
     System.Threading.Timer? _timer;
     int _busy;
@@ -105,7 +109,21 @@ public sealed class PresenceService : IDisposable
         GameStatus = (active?.Status ?? "Aucun jeu lancé") + (demo ? " · aperçu en cours" : "");
         Warning = views.Select(v => v.Warning).FirstOrDefault(w => w != null) ?? DiscordWarning();
         Connect(now);
-        Push(presence, now);
+        Push(Page(presence, now), now);
+    }
+
+    // Carrousel : base, mission, base, chantier, base… La page de base reste ainsi visible la moitié du temps
+    Presence? Page(Presence? p, DateTime now)
+    {
+        bool carousel = p is { Pages.Count: > 0 } && _cfg.CarouselSeconds > 0;
+        if (carousel && !_carousel) _carouselStart = now;   // une mission vient d'apparaître : la page de base reste d'abord
+        _carousel = carousel;
+        _page = 0;
+        if (!carousel) return p;
+        int step = (int)((now - _carouselStart).TotalSeconds / Math.Max(10, _cfg.CarouselSeconds));
+        _page = step % 2 == 0 ? 0 : step / 2 % p!.Pages.Count + 1;
+        if (_page > 0) (p!.Details, p.State) = p.Pages[_page - 1];
+        return p;
     }
 
     // Un problème avec un jeu ne doit pas bloquer les autres
@@ -193,7 +211,11 @@ public sealed class PresenceService : IDisposable
         else
         {
             if (_ipc is not { Ready: true } || !_ipc.SetActivity(presence?.ToJson())) return;
-            AppLog.Write(presence == null ? "Présence effacée" : "Présence : " + presence.Describe());
+            // Une page qui revient sans changement n'est pas réécrite dans le journal
+            string text = presence == null ? "Présence effacée" : "Présence : " + presence.Describe();
+            if (!_carousel) _loggedPages.Clear();
+            if (_loggedPages.GetValueOrDefault(_page) != text) AppLog.Write(text);
+            _loggedPages[_page] = text;
         }
         _shown = presence;
         _lastSend = now;

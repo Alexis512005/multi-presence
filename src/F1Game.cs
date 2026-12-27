@@ -204,6 +204,18 @@ public static class F1Presence
         if (cfg.F1.ShowTeam && s.Spectating == 0 && F1Data.Team(me.TeamId, me.MyTeam) is { } team) lt.Add(team);
         if (cfg.F1.ShowWeather && F1Data.Weather(s.Weather) is { } w) lt.Add($"{w}, piste {s.TrackTemp} °C");
         p.LargeText = lt.Count > 0 ? string.Join(" · ", lt) : null;
+
+        // Carrousel, sauf sur un résultat : écurie et météo, puis meilleur tour en course (en essais, il est déjà sur la page de base)
+        if (!done)
+        {
+            string? team2 = cfg.F1.ShowTeam && s.Spectating == 0 ? F1Data.Team(me.TeamId, me.MyTeam) : null;
+            string? sky = cfg.F1.ShowWeather && F1Data.Weather(s.Weather) is { } sun ? $"{sun}, piste {s.TrackTemp} °C" : null;
+            string who = string.Join(" · ", new[] { team2, mode }.OfType<string>());
+            if (who.Length > 0) p.Pages.Add(("🏎️ " + who, sky));
+            else if (sky != null) p.Pages.Add((sky, null));
+            if (F1Data.IsRace(s.SessionType) && cfg.F1.ShowLapTimes && me.BestLapMs > 0)
+                p.Pages.Add(($"⏱️ Meilleur tour {F1Data.LapTime(me.BestLapMs)}", tyre != null && me.TyreAge > 0 ? $"{tyre} · {me.TyreAge} tour{(me.TyreAge > 1 ? "s" : "")}" : null));
+        }
         return p;
     }
 

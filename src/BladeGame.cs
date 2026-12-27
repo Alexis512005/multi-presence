@@ -227,6 +227,8 @@ public static class BladePresence
 
         if (c.ShowStats && s.Kills >= 0)
             p.LargeText = $"💀 {s.Kills.ToString("N0", CultureInfo.GetCultureInfo("fr-FR"))} ennemis vaincus" + (s.Deaths >= 0 ? $" · {s.Deaths} mort{(s.Deaths > 1 ? "s" : "")}" : "");
+        if (c.ShowStats && s.Kills > 0)
+            p.Pages.Add(($"💀 {s.Kills.ToString("N0", CultureInfo.GetCultureInfo("fr-FR"))} ennemis vaincus", s.Deaths >= 0 ? $"{s.Deaths} mort{(s.Deaths > 1 ? "s" : "")}" : null));
         if (cfg.ShowTimer && gameStart.HasValue) p.Start = Presence.Unix(gameStart.Value);
         return p;
     }

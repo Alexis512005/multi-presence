@@ -10,6 +10,8 @@ public sealed class Presence
     public string? Name, Details, State, LargeImage, LargeText, SmallImage, SmallText;
     public long? Start, End;
     public List<ButtonConfig> Buttons { get; } = new();
+    /// <summary>Autres pages du carrousel (lignes 1 et 2) : mission, contrat, chantier… La page de base est celle de la présence.</summary>
+    public List<(string Details, string? State)> Pages { get; } = new();
 
     public static readonly JsonSerializerOptions JsonOut = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 

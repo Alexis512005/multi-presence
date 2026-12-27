@@ -1,4 +1,6 @@
+using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 
 namespace MultiPresence;
@@ -149,6 +151,13 @@ public sealed class EliteState
     public long Flags, Flags2;
     public string StatusBody = "";
     public bool RouteChanged;
+    /// <summary>Missions en cours : nom (vide si elle date d'une partie précédente) et destination.</summary>
+    public Dictionary<long, (string Name, string Where)> Missions { get; } = new();
+    /// <summary>Dernier chantier de colonisation visité pendant la partie, s'il n'est pas fini.</summary>
+    public string SiteName = "";
+    public double SiteProgress;
+    long _site, _dockedMarket;
+    public bool HasSite => _site != 0;
 
     // Noms internes que le journal ne traduit pas toujours
     static readonly Dictionary<string, string> Ships = new(StringComparer.OrdinalIgnoreCase)
@@ -178,6 +187,13 @@ public sealed class EliteState
         if (localised.Length > 0 && localised[0] != '$') return localised;
         string raw = Text(e, key);
         return raw.StartsWith('$') ? "" : raw;
+    }
+
+    // « Zearla$MISSIONUTIL_MULTIPLE_FINAL_SEPARATOR;Adenets », « 1&nbsp;000&nbsp;000 »
+    static string Clean(string text)
+    {
+        text = Regex.Replace(text, @"\$MISSIONUTIL_MULTIPLE_\w+;", ", ");
+        return text.StartsWith('$') ? "" : Regex.Replace(WebUtility.HtmlDecode(text), @"\s+", " ").Trim();
     }
 
     static bool Flag(JsonElement e, string key) => e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.True;
@@ -237,7 +253,41 @@ public sealed class EliteState
             case "Docked":
                 Station = Name(e, "StationName");
                 StationType = Text(e, "StationType");
+                _dockedMarket = Number(e, "MarketID");
                 break;
+
+            case "ColonisationConstructionDepot":   // réécrit régulièrement tant qu'on est amarré au chantier
+                bool open = !Flag(e, "ConstructionComplete") && !Flag(e, "ConstructionFailed");
+                long market = Number(e, "MarketID");
+                if (open)
+                {
+                    if (market == _dockedMarket) SiteName = Station.Contains(": ") ? Station[(Station.IndexOf(": ") + 2)..] : Station;
+                    else if (market != _site) SiteName = "";
+                    _site = market;
+                    SiteProgress = e.TryGetProperty("ConstructionProgress", out var cp) && cp.TryGetDouble(out double progress) ? progress : 0;
+                }
+                else if (market == _site) _site = 0;
+                break;
+            case "Missions":
+                if (e.TryGetProperty("Active", out var active) && active.ValueKind == JsonValueKind.Array)
+                {
+                    var ids = active.EnumerateArray().Select(m => Number(m, "MissionID")).ToList();
+                    foreach (var gone in Missions.Keys.Except(ids).ToList()) Missions.Remove(gone);
+                    foreach (var id in ids) Missions.TryAdd(id, ("", ""));   // acceptée dans une partie précédente : nom inconnu
+                }
+                break;
+            case "MissionAccepted": case "MissionRedirected":
+            {
+                long id = Number(e, "MissionID");
+                bool moved = Text(e, "event") == "MissionRedirected";
+                string station = Text(e, moved ? "NewDestinationStation" : "DestinationStation"), system = Text(e, moved ? "NewDestinationSystem" : "DestinationSystem");
+                string name = Clean(Text(e, "LocalisedName"));
+                Missions.Remove(id);   // la dernière touchée passe en fin de liste
+                Missions[id] = (name, string.Join(" · ", new[] { Clean(station), Clean(system) }.Where(x => x.Length > 0)));
+                break;
+            }
+            case "MissionCompleted": case "MissionAbandoned": case "MissionFailed": Missions.Remove(Number(e, "MissionID")); break;
+
             case "Undocked":
                 Near = Station;
                 Station = StationType = "";
@@ -276,6 +326,9 @@ public sealed class EliteState
         Route.Clear();
         JumpsLeft = 0;
         LastMined = LastOrganic = DateTime.MinValue;
+        Missions.Clear();
+        _site = _dockedMarket = 0;
+        SiteName = "";
     }
 
     public void ApplyStatus(JsonElement e)
@@ -338,6 +391,21 @@ public static class ElitePresence
             lt.Add(s.GameMode switch { "Open" => "Jeu ouvert", "Solo" => "Solo", _ => "Groupe privé" });
         if (s.Has(7)) lt.Add("En escadrille");
         p.LargeText = lt.Count > 0 ? string.Join(" · ", lt) : null;
+
+        if (c.ShowMissions)
+        {
+            if (s.HasSite)
+                p.Pages.Add((where && s.SiteName.Length > 0 ? "🏗️ Chantier : " + s.SiteName : "🏗️ Chantier de colonisation", $"Avancement {Math.Floor(s.SiteProgress * 100)} %"));
+            if (s.Missions.Count > 0)
+            {
+                var (name, to) = s.Missions.Values.LastOrDefault(m => m.Name.Length > 0);
+                string count = s.Missions.Count == 1 ? "📋 1 mission en cours" : $"📋 {s.Missions.Count} missions en cours";
+                if (s.Missions.Count == 1 && name != null) p.Pages.Add(("📋 " + name, where && to.Length > 0 ? "→ " + to : null));
+                else p.Pages.Add((count, name));
+            }
+        }
+        if (c.ShowCommander && s.Commander.Length > 0)
+            p.Pages.Add(("👨‍🚀 CMDR " + s.Commander, lt.Count > 1 ? string.Join(" · ", lt.Skip(1)) : null));
 
         if (cfg.ShowTimer && gameStart.HasValue) p.Start = Presence.Unix(gameStart.Value);
         return p;

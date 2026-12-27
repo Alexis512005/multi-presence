@@ -64,12 +64,14 @@ Les noms des niveaux viennent des textes français du jeu. Les niveaux ajoutés 
 
 | Situation | Ligne 1 | Ligne 2 |
 |---|---|---|
-| Lieu connu | `📍 Area18 · ArcCorp`, `📍 Baijini Point` | `À bord : Crusader C1 Spirit`, `À pied` |
-| Destination quantique choisie | `🌌 Cap sur Lorville · Hurston`, `🌌 Cap sur une station spatiale` | `À bord : …` |
-| Lieu inconnu | `🚀 Dans l'univers persistant` | `À bord : …` |
+| Lieu connu | `📍 Area18 · ArcCorp`, `📍 Baijini Point` | `Vaisseau : Crusader C1 Spirit`, `À pied` |
+| Destination quantique choisie | `🌌 Cap sur Lorville · Hurston`, `🌌 Cap sur une station spatiale` | `Vaisseau : …` |
+| Destination pas encore connue | `🌌 Voyage quantique depuis Area18 · ArcCorp` | `Vaisseau : …` |
+| Lieu approximatif, à l'arrivée en jeu | `📍 ArcCorp` | — |
+| Lieu inconnu | `🚀 Dans l'univers persistant` | `Vaisseau : …` |
 
 Au survol : le système (Stanton, Pyro…).
-Le lieu est le dernier que le jeu a noté dans son journal : arrivée d'un voyage quantique, ouverture de l'inventaire… Entre deux, il peut avoir un peu de retard. Pendant la compilation des shaders par le lanceur, rien n'est affiché.
+Le lieu est le dernier que le jeu a noté dans son journal : arrivée d'un voyage quantique, ouverture de l'inventaire… Avant ça, l'appli affiche la planète de la juridiction où tu es. Entre deux, il peut avoir un peu de retard. Depuis la version 5.0, le jeu ne donne qu'un numéro de destination : l'appli apprend le nom au premier trajet, et l'affiche aux suivants jusqu'à la fin de la partie. Pendant la compilation des shaders par le lanceur, rien n'est affiché.
 
 **Star Wars Jedi: Fallen Order et Survivor**
 
@@ -92,6 +94,24 @@ Jeux reconnus : Sniper Elite, V2, V2 Remastered, 3, 4, 5, Resistance, VR, Nazi Z
 Seul Sniper Elite 4 donne sa mission. Les autres n'ont pas de données lisibles : ils affichent leur nom, leur image et le chrono, même dans leurs menus.
 
 Dans les menus, les autres jeux affichent `Dans les menus`. Jeu fermé, la présence disparaît.
+
+## Le carrousel
+
+Toutes les 30 secondes, la présence change de page, puis revient aux infos de base. Le chrono ne bouge pas.
+
+| Jeu | Pages en plus |
+|---|---|
+| Star Citizen | contrat en cours et objectif : `📋 2 contrats en cours`, `Livrez 283 SCU de Hydrogen à …` |
+| Elite Dangerous | chantier de colonisation (`🏗️ Chantier : Fozard Platform`, `Avancement 54 %`), mission, commandant et vaisseau |
+| F1 24 | écurie, mode et météo ; meilleur tour et usure des pneus en course |
+| ETS 2 / ATS | camion et cargaison |
+| Hogwarts Legacy | personnage, maison et niveau |
+| Blade & Sorcery | ennemis vaincus et morts |
+
+Une page n'apparaît que s'il y a quelque chose à montrer. Star Wars Jedi et Sniper n'ont pas de page en plus : tout tient déjà sur la page de base.
+Seuls les contrats, missions et chantiers vus depuis le lancement du jeu ont un nom.
+
+Pour changer la durée : `"carouselSeconds": 30` dans `config.json` (10 au minimum, `0` pour couper le carrousel).
 
 ## Installation
 
@@ -144,6 +164,7 @@ Ils s'appliquent dès que tu enregistres. En cas d'erreur de syntaxe, une bulle 
 | `discordAppId` | `""` | Application ID Discord |
 | `showTimer` | `true` | chrono |
 | `showInMenus` | `true` | `false` : rien n'est affiché dans les menus |
+| `carouselSeconds` | `30` | durée de chaque page du carrousel, `0` pour le couper |
 | `buttons` | « Regarder le live » | jusqu'à 2 boutons `{ "label": "…", "url": "https://…" }`. Tu ne vois pas tes propres boutons, seuls les autres les voient |
 
 **Dans chaque section `f1`, `elite`, `ets2`, `ats`, `hogwarts`, `blade`, `starCitizen`**
@@ -171,6 +192,7 @@ Ils s'appliquent dès que tu enregistres. En cas d'erreur de syntaxe, une bulle 
 | `showRoute` | `true` | sauts restants et destination |
 | `showShip` | `true` | type et nom du vaisseau |
 | `showCommander` | `true` | nom du CMDR |
+| `showMissions` | `true` | pages mission et chantier du carrousel |
 | `journalDir` | `""` | dossier du journal, s'il n'est pas à l'emplacement habituel |
 
 **Camions (`ets2`, `ats`)**
@@ -205,7 +227,8 @@ Ils s'appliquent dès que tu enregistres. En cas d'erreur de syntaxe, une bulle 
 | Réglage | Défaut | Rôle |
 |---|---|---|
 | `showLocation` | `true` | `false` masque le lieu, la destination et le système. Utile si tu ne veux pas qu'on te retrouve |
-| `showShip` | `true` | vaisseau à bord duquel tu es |
+| `showShip` | `true` | vaisseau que tu utilises |
+| `showContracts` | `true` | page contrat du carrousel |
 | `logFile` | `""` | `Game.log`, si l'appli ne le trouve pas |
 
 **Autres jeux (`others`)**

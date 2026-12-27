@@ -101,11 +101,21 @@ public sealed class StarCitizenGame : IGame
 
     static readonly Encoding StrictUtf8 = new UTF8Encoding(false, throwOnInvalidBytes: true);
 
-    // Le jeu écrit ses accents en Latin-1 (vu en 4.10) ; UTF-8 d'abord, au cas où cela change
-    static string Decode(byte[] b, int count)
+    // Le journal mélange UTF-8 et Latin-1 d'une ligne à l'autre
+    internal static string Decode(byte[] b, int count)
     {
         try { return StrictUtf8.GetString(b, 0, count); }
-        catch (DecoderFallbackException) { return Encoding.Latin1.GetString(b, 0, count); }
+        catch (DecoderFallbackException) { }
+        var text = new StringBuilder(count);
+        for (int start = 0; start < count;)
+        {
+            int end = Array.IndexOf(b, (byte)'\n', start, count - start);
+            int length = (end < 0 ? count : end + 1) - start;
+            try { text.Append(StrictUtf8.GetString(b, start, length)); }
+            catch (DecoderFallbackException) { text.Append(Encoding.Latin1.GetString(b, start, length)); }
+            start += length;
+        }
+        return text.ToString();
     }
 
     public void Dispose() { }
@@ -117,12 +127,45 @@ public enum ScMode { Menu, Universe, Arena }
 public sealed class StarCitizenState
 {
     public ScMode Mode = ScMode.Menu;
-    /// <summary>Dernier lieu connu, cap quantique choisi, vaisseau à bord duquel on est.</summary>
+    /// <summary>Dernier lieu connu, cap quantique choisi, vaisseau utilisé (le jeu le garde même quand on en descend un moment).</summary>
     public string? Place, System, Course, Ship;
+    /// <summary>Planète de la juridiction où l'on est : lieu approximatif tant qu'aucun lieu précis n'est connu.</summary>
+    public string? Area;
     public DateTime CourseAt;
     /// <summary>On a quitté un vaisseau depuis le début de la partie : « à pied » est alors sûr.</summary>
     public bool OnFoot;
+    /// <summary>Contrats acceptés depuis le lancement du jeu et pas encore finis, du plus ancien au plus récent.</summary>
+    public List<(string Id, string Title, string? Goal)> Contracts { get; } = new();
     static readonly HashSet<string> Unknown = new();
+
+    // « Contrat accepté :  DÉBUTANT - Direct PLANÉTAIRE PETIT <EM4>[SP]</EM4>: » puis « Nouvel objectif : Livrez 0/9 SCU de… »
+    bool Contract(ReadOnlySpan<char> line)
+    {
+        var m = Regex.Match(line.ToString(), "Added notification \"((?:Contrat accept|Contract Accept|Nouvel objectif|New Objective)[^:]*):([^\"]*)\".*MissionId: \\[([0-9a-fA-F-]{36})\\]");
+        if (!m.Success) return false;
+        string id = m.Groups[3].Value, text = StarCitizenPlaces.Clean(m.Groups[2].Value);
+        int i = Contracts.FindIndex(c => c.Id == id);
+        if (m.Groups[1].Value.StartsWith("Cont", StringComparison.Ordinal)) { if (i < 0) Contracts.Add((id, text, null)); }
+        else if (i >= 0) Contracts[i] = Contracts[i] with { Goal = Regex.Replace(text, @"\b0/(\d)", "$1") };   // le compteur n'est jamais remis à jour
+        return true;
+    }
+
+    // Depuis la 5.0, une destination n'est qu'un numéro, le même tant que la partie dure : le lieu noté après l'arrivée donne son nom
+    readonly Dictionary<string, string> _learned = new();
+    string? _courseId, _arrivedId;
+    DateTime _arrivedAt;
+
+    void Learn(string? place, ReadOnlySpan<char> line)
+    {
+        if (_arrivedId != null && place != null && !StarCitizenPlaces.IsBody(place) && (Time(line) - _arrivedAt).TotalMinutes < 20) _learned[_arrivedId] = place;
+        _arrivedId = null;
+    }
+
+    static DateTime Time(ReadOnlySpan<char> line)
+    {
+        int end = line.IndexOf('>');
+        return end > 1 && DateTime.TryParse(line[1..end], CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var t) ? t : DateTime.UtcNow;
+    }
 
     public void Apply(ReadOnlySpan<char> line)
     {
@@ -137,7 +180,7 @@ public sealed class StarCitizenState
                 var g when g.StartsWith("EA_", StringComparison.Ordinal) => ScMode.Arena,
                 _ => Mode,
             };
-            if (mode != Mode) { Place = System = Course = Ship = null; OnFoot = false; }
+            if (mode != Mode) { Place = Area = System = Course = Ship = _courseId = _arrivedId = null; OnFoot = false; _learned.Clear(); }
             Mode = mode;
         }
         else if (line.Contains("<RequestLocationInventory>", StringComparison.Ordinal))
@@ -146,27 +189,48 @@ public sealed class StarCitizenState
             if (!m.Success) return;
             var (place, system) = StarCitizenPlaces.FromCode(m.Groups[1].Value);
             if (place == null && Unknown.Add(m.Groups[1].Value)) AppLog.Write($"Star Citizen : lieu inconnu ({m.Groups[1].Value})");
+            Learn(place, line);
             Place = place;
             System = system ?? System;
             Course = null;
         }
         else if (line.Contains("<Player Selected Quantum Target", StringComparison.Ordinal))
         {
-            var m = Regex.Match(line.ToString(), @"^<([^>]+)>.*selected point (\S+) as");
+            var m = Regex.Match(line.ToString(), @"selected point (\S+) as");
             if (!m.Success) return;
-            Course = StarCitizenPlaces.Destination(m.Groups[2].Value);
-            CourseAt = DateTime.TryParse(m.Groups[1].Value, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var t) ? t : DateTime.UtcNow;
+            _courseId = m.Groups[1].Value;
+            Course = _learned.GetValueOrDefault(_courseId) ?? StarCitizenPlaces.Destination(_courseId);
+            CourseAt = Time(line);
         }
         else if (line.Contains("Projected Start Location is ", StringComparison.Ordinal))
         {
             // Nom officiel du point de départ, sauf quand c'est tout le système
             var m = Regex.Match(line.ToString(), "Projected Start Location is (.+?) for route");
-            if (m.Success && StarCitizenPlaces.Official(m.Groups[1].Value) is { } place) Place = place;
+            if (m.Success && StarCitizenPlaces.Official(m.Groups[1].Value) is { } place)
+            {
+                Learn(place, line);
+                Place = place;
+            }
         }
         else if (line.Contains("<Quantum Drive Arrived", StringComparison.Ordinal))
         {
             Place = Course == null ? null : StarCitizenPlaces.Arrival(Course);
-            Course = null;
+            _arrivedId = _courseId?.All(char.IsAsciiDigit) == true ? _courseId : null;   // les anciens codes servaient à plusieurs lieux
+            _arrivedAt = Time(line);
+            Course = _courseId = null;
+        }
+        else if (line.Contains("<EndMission>", StringComparison.Ordinal) || line.Contains("<MissionEnded>", StringComparison.Ordinal))
+        {
+            var m = Regex.Match(line.ToString(), "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
+            if (m.Success) Contracts.RemoveAll(c => c.Id == m.Value);
+        }
+        else if (line.Contains("Added notification \"", StringComparison.Ordinal) && line.Contains("MissionId: [", StringComparison.Ordinal) && Contract(line)) { }
+        // « JURIDICTION : ArcCorp: », annoncé dès l'arrivée en jeu ; UEE ou « Ungoverned » : hors des quatre planètes
+        else if (line.Contains("Added notification \"JURIDICTION", StringComparison.OrdinalIgnoreCase)
+            || (line.Contains("Added notification \"Entered ", StringComparison.Ordinal) && line.Contains(" Jurisdiction:", StringComparison.Ordinal)))
+        {
+            Area = StarCitizenPlaces.Jurisdiction(line);
+            if (Area != null) System = "Stanton";
         }
         // « CANAL 'Crusader C1 Spirit : Joueur' rejoint. » : on monte à bord ; « Vous avez quitté le CANAL '…' » : on descend
         else if (line.Contains("Added notification \"", StringComparison.Ordinal) && line.Contains(" : ", StringComparison.Ordinal))
@@ -202,6 +266,9 @@ public static class StarCitizenPlaces
     static readonly string[] Systems = { "Stanton", "Pyro", "Nyx" };
 
     const string Station = "une station spatiale";
+    public const string UnknownPoint = "un point de navigation";
+
+    public static bool IsBody(string place) => Bodies.ContainsValue(place);
 
     static string? City(string s) => Cities.FirstOrDefault(c => s.Replace(" ", "").Contains(c.Key, StringComparison.OrdinalIgnoreCase)).Name;
 
@@ -223,6 +290,22 @@ public static class StarCitizenPlaces
         return (null, system);
     }
 
+    /// <summary>Titre de contrat lisible : sans balises ni sigle final, et sans mots entiers en majuscules.</summary>
+    public static string Clean(string text)
+    {
+        text = Regex.Replace(text, "<[^>]*>", "");
+        text = Regex.Replace(text, @"\s+", " ").Trim(' ', ':');
+        text = Regex.Replace(text, @"\s*\[[A-Z]{1,3}\]$", "");
+        text = Regex.Replace(text, @"\b\p{Lu}{4,}\b", w => w.Value.ToLowerInvariant());
+        return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
+    }
+
+    public static string? Jurisdiction(ReadOnlySpan<char> line) =>
+        line.Contains("Hurston Dynamics", StringComparison.OrdinalIgnoreCase) ? "Hurston"
+        : line.Contains("Crusader Industries", StringComparison.OrdinalIgnoreCase) ? "Crusader"
+        : line.Contains("ArcCorp", StringComparison.OrdinalIgnoreCase) ? "ArcCorp"
+        : line.Contains("microTech", StringComparison.OrdinalIgnoreCase) ? "microTech" : null;
+
     /// <summary>Nom déjà officiel (« Baijini Point »). null pour un système entier.</summary>
     public static string? Official(string name) =>
         Systems.Contains(name) || name.EndsWith(" System", StringComparison.OrdinalIgnoreCase) || name.Contains('_') ? null : City(name) ?? name;
@@ -234,7 +317,7 @@ public static class StarCitizenPlaces
         if (Regex.IsMatch(code, "_jp\\d", RegexOptions.IgnoreCase)) return "un point de saut";
         if (Regex.Match(code, "^OOC_(Stanton|Pyro)_(\\d[a-f]?)_", RegexOptions.IgnoreCase) is { Success: true } o && Bodies.TryGetValue(o.Groups[1].Value + o.Groups[2].Value, out var body)) return body;
         if (Regex.Match(code, "^((?:Stanton|Pyro)\\d[a-f]?)_") is { Success: true } s && Bodies.TryGetValue(s.Groups[1].Value, out body)) return body;
-        return "un point de navigation";
+        return UnknownPoint;
     }
 
     public static string? Arrival(string course) => course == Station ? "Station spatiale" : course.StartsWith("un ", StringComparison.Ordinal) ? null : course;
@@ -251,11 +334,19 @@ public static class StarCitizenPresence
         var p = Presence.For(cfg, c);
         bool course = s.Course != null && (now - s.CourseAt).TotalMinutes < CourseMin;
         p.Details = s.Mode == ScMode.Arena ? "⚔️ Arena Commander"
-            : c.ShowLocation && course ? "🌌 Cap sur " + s.Course
-            : c.ShowLocation && s.Place != null ? "📍 " + s.Place
+            : c.ShowLocation && course ? s.Course != StarCitizenPlaces.UnknownPoint ? "🌌 Cap sur " + s.Course
+                : "🌌 Voyage quantique" + ((s.Place ?? s.Area) is { } from ? " depuis " + from : "")
+            : c.ShowLocation && (s.Place ?? s.Area) is { } place ? "📍 " + place
             : "🚀 Dans l'univers persistant";
-        if (c.ShowShip) p.State = s.Ship != null ? "À bord : " + s.Ship : s.OnFoot ? "À pied" : null;
+        if (c.ShowShip) p.State = s.Ship != null ? "Vaisseau : " + s.Ship : s.OnFoot ? "À pied" : null;
         if (c.ShowLocation && s.System != null) p.LargeText = "Système " + s.System;
+        if (c.ShowContracts && s.Mode == ScMode.Universe && s.Contracts.Count > 0)
+        {
+            var last = s.Contracts[^1];
+            string? goal = c.ShowLocation ? s.Contracts.LastOrDefault(x => x.Goal != null).Goal : null;   // l'objectif nomme le lieu de livraison
+            if (s.Contracts.Count == 1) p.Pages.Add(("📋 " + last.Title, goal));
+            else p.Pages.Add(($"📋 {s.Contracts.Count} contrats en cours", goal ?? last.Title));
+        }
         if (cfg.ShowTimer && gameStart.HasValue) p.Start = Presence.Unix(gameStart.Value);
         return p;
     }

@@ -49,6 +49,8 @@ public sealed class EliteConfig : GameConfig
     public bool ShowRoute { get; set; } = true;
     public bool ShowShip { get; set; } = true;
     public bool ShowCommander { get; set; } = true;
+    /// <summary>Pages « mission » et « chantier » du carrousel.</summary>
+    public bool ShowMissions { get; set; } = true;
 
     public EliteConfig()
     {
@@ -107,6 +109,8 @@ public sealed class StarCitizenConfig : GameConfig
     /// <summary>false : ni lieu, ni cap, ni système.</summary>
     public bool ShowLocation { get; set; } = true;
     public bool ShowShip { get; set; } = true;
+    /// <summary>Page « contrat » du carrousel.</summary>
+    public bool ShowContracts { get; set; } = true;
 
     public StarCitizenConfig()
     {
@@ -131,6 +135,8 @@ public sealed class Config
     public string DiscordAppId { get; set; } = "";
     public bool ShowTimer { get; set; } = true;
     public bool ShowInMenus { get; set; } = true;
+    /// <summary>Durée de chaque page du carrousel (infos de base, mission…). 0 = pas de carrousel.</summary>
+    public int CarouselSeconds { get; set; } = 30;
     public List<ButtonConfig> Buttons { get; set; } = new() { new ButtonConfig { Label = "Regarder le live", Url = "" } };
 
     public F1Config F1 { get; set; } = new();
@@ -307,7 +313,7 @@ public sealed class Config
         var cfg = merged.Deserialize<Config>(Json)!;
         cfg.Migrated = migrated;
         // Jeu ajouté depuis : sa section est écrite dans le fichier pour qu'on puisse la régler
-        cfg.NewSections = merged.Where(p => p.Value is JsonObject && !root.Any(r => r.Key.Equals(p.Key, StringComparison.OrdinalIgnoreCase)))
+        cfg.NewSections = merged.Where(p => p.Key != "_aide" && !root.Any(r => r.Key.Equals(p.Key, StringComparison.OrdinalIgnoreCase)))
             .Select(p => p.Key).ToList();
         if (root["others"] is JsonObject known && merged["others"] is JsonObject all)
             cfg.NewSections.AddRange(all.Where(p => !known.Any(k => k.Key.Equals(p.Key, StringComparison.OrdinalIgnoreCase))).Select(p => p.Key));

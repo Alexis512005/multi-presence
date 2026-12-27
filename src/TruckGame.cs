@@ -224,6 +224,7 @@ public static class TruckPresence
         p.State = st.Count > 0 ? string.Join(" · ", st) : null;
 
         p.LargeText = c.ShowTruck && truck.Length > 0 ? truck : null;
+        if (job && c.ShowTruck && truck.Length > 0) p.Pages.Add(("🚛 " + truck, s.Cargo.Length > 0 ? "📦 " + s.Cargo : null));
         if (cfg.ShowTimer && gameStart.HasValue) p.Start = Presence.Unix(gameStart.Value);
         return p;
     }

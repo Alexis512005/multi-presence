@@ -170,6 +170,8 @@ public static class HogwartsPresence
             p.Details = c.ShowPlace && Place(s.Place) is { } place ? "📍 " + place : "🧹 Dans les Highlands";
             p.State = c.ShowQuest ? Quest(s.Action) : null;
             p.LargeText = c.ShowCharacter && who.Length > 0 ? who : null;
+            if (c.ShowCharacter && s.Character.Length > 0)
+                p.Pages.Add(("🪄 " + s.Character, string.Join(" · ", new[] { house, s.Level > 0 ? $"niveau {s.Level}" : "" }.Where(x => x.Length > 0))));
         }
         else if (c.ShowCharacter && s.Character.Length > 0)
         {
