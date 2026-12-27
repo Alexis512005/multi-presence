@@ -43,6 +43,7 @@ public sealed class PresenceService : IDisposable
             (new TruckGame("American Truck Simulator", miles: true, c => c.Ats), c => c.Ats.Enabled),
             (new HogwartsGame(), c => c.Hogwarts.Enabled),
             (new BladeGame(), c => c.Blade.Enabled),
+            (new StarCitizenGame(), c => c.StarCitizen.Enabled),
             (new OtherGames(), _ => true),   // chaque jeu a son propre « enabled »
         };
     }
@@ -88,7 +89,7 @@ public sealed class PresenceService : IDisposable
         if (Interlocked.Exchange(ref _demoRequest, 0) == 1)
         {
             _demoStart = now;
-            _demoUntil = now.AddSeconds(63);
+            _demoUntil = now.AddSeconds(64);
             AppLog.Write("Aperçu sans le jeu (1 min)");
         }
 
@@ -99,7 +100,7 @@ public sealed class PresenceService : IDisposable
         var presence = active?.Presence;
 
         bool demo = now < _demoUntil;
-        if (demo) presence = DemoScene((int)((now - _demoStart).TotalSeconds / 9), now);
+        if (demo) presence = DemoScene((int)((now - _demoStart).TotalSeconds / 8), now);
 
         GameStatus = (active?.Status ?? "Aucun jeu lancé") + (demo ? " · aperçu en cours" : "");
         Warning = views.Select(v => v.Warning).FirstOrDefault(w => w != null) ?? DiscordWarning();
@@ -127,6 +128,7 @@ public sealed class PresenceService : IDisposable
         3 => HogwartsPresence.Build(HogwartsDemo.Castle(), _cfg, fresh: true, now.AddMinutes(-33)),
         4 => BladePresence.Build(BladeDemo.Fight(), BladeDemo.Names(), _cfg, now.AddMinutes(-21)),
         5 => DemoOther("sniperElite4", new GameDetails("🎯 Viaduc de Regilino"), now.AddMinutes(-38)),
+        6 => StarCitizenPresence.Build(StarCitizenDemo.Flight(now), _cfg, now, now.AddMinutes(-27)),
         _ => DemoOther("jediSurvivor", new GameDetails("📍 Koboh", "18 h de jeu"), now.AddMinutes(-44)),
     };
 

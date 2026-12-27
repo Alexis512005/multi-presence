@@ -100,6 +100,22 @@ public sealed class BladeConfig : GameConfig
     }
 }
 
+public sealed class StarCitizenConfig : GameConfig
+{
+    /// <summary>Game.log du jeu, si l'appli ne le trouve pas par le journal du lanceur RSI.</summary>
+    public string LogFile { get; set; } = "";
+    /// <summary>false : ni lieu, ni cap, ni système.</summary>
+    public bool ShowLocation { get; set; } = true;
+    public bool ShowShip { get; set; } = true;
+
+    public StarCitizenConfig()
+    {
+        Name = "Star Citizen";
+        Image = "https://cdn.discordapp.com/app-icons/452295596917784577/51c6fafaf59d927a239fdddce13c5f78.png?size=512";
+        Process = "StarCitizen";
+    }
+}
+
 /// <summary>Jeu reconnu à son programme, sans détail particulier. Process accepte plusieurs noms (virgules) et *.</summary>
 public sealed class OtherGameConfig : GameConfig
 {
@@ -133,6 +149,7 @@ public sealed class Config
     };
     public HogwartsConfig Hogwarts { get; set; } = new();
     public BladeConfig Blade { get; set; } = new();
+    public StarCitizenConfig StarCitizen { get; set; } = new();
     /// <summary>Autres jeux, par identifiant. On peut en ajouter dans config.json.</summary>
     public Dictionary<string, OtherGameConfig> Others { get; set; } = new()
     {

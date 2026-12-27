@@ -1,6 +1,6 @@
 # Multi Presence
 
-Une seule appli qui affiche sur ton profil Discord ce que tu fais dans **F1 24**, **Elite Dangerous**, **Euro Truck Simulator 2**, **American Truck Simulator**, **Hogwarts Legacy**, **Blade & Sorcery**, **Star Wars Jedi: Fallen Order** et **Survivor**, les **Sniper Elite** et les **Sniper Ghost Warrior**. Tu peux aussi ajouter tes propres jeux. Rien n'est injecté dans les jeux. Beat Saber n'est pas géré, car un mod s'en charge déjà.
+Une seule appli qui affiche sur ton profil Discord ce que tu fais dans **F1 24**, **Elite Dangerous**, **Euro Truck Simulator 2**, **American Truck Simulator**, **Hogwarts Legacy**, **Blade & Sorcery**, **Star Citizen**, **Star Wars Jedi: Fallen Order** et **Survivor**, les **Sniper Elite** et les **Sniper Ghost Warrior**. Tu peux aussi ajouter tes propres jeux. Rien n'est injecté dans les jeux. Beat Saber n'est pas géré, car un mod s'en charge déjà.
 
 L'appli reconnaît toute seule le jeu lancé. Si plusieurs jeux tournent, le dernier lancé est affiché.
 
@@ -60,6 +60,17 @@ Le jeu n'envoie rien en direct : la présence se met à jour à chaque sauvegard
 Au survol : ennemis vaincus et morts du personnage joué (mis à jour en quittant un niveau).
 Les noms des niveaux viennent des textes français du jeu. Les niveaux ajoutés par des mods gardent le nom donné par leur auteur.
 
+**Star Citizen**
+
+| Situation | Ligne 1 | Ligne 2 |
+|---|---|---|
+| Lieu connu | `📍 Area18 · ArcCorp`, `📍 Baijini Point` | `À bord : Crusader C1 Spirit`, `À pied` |
+| Destination quantique choisie | `🌌 Cap sur Lorville · Hurston`, `🌌 Cap sur une station spatiale` | `À bord : …` |
+| Lieu inconnu | `🚀 Dans l'univers persistant` | `À bord : …` |
+
+Au survol : le système (Stanton, Pyro…).
+Le lieu est le dernier que le jeu a noté dans son journal : arrivée d'un voyage quantique, ouverture de l'inventaire… Entre deux, il peut avoir un peu de retard. Pendant la compilation des shaders par le lanceur, rien n'est affiché.
+
 **Star Wars Jedi: Fallen Order et Survivor**
 
 | Situation | Ligne 1 | Ligne 2 |
@@ -94,7 +105,7 @@ Dans les menus, les autres jeux affichent `Dans les menus`. Jeu fermé, la prés
 
 Facultatif : sur le portail, tu peux renommer ton application « Multi Presence » et lui donner l'icône `assets\multi-presence.png`.
 
-Clic droit sur l'icône → **Aperçu sans le jeu (1 min)** : ton profil affiche tour à tour F1 24, Elite, ATS, Hogwarts Legacy, Blade & Sorcery, Sniper Elite 4 et Jedi: Survivor. Clic droit → **Lancer avec Windows** pour ne plus y penser.
+Clic droit sur l'icône → **Aperçu sans le jeu (1 min)** : ton profil affiche tour à tour F1 24, Elite, ATS, Hogwarts Legacy, Blade & Sorcery, Sniper Elite 4, Star Citizen et Jedi: Survivor. Clic droit → **Lancer avec Windows** pour ne plus y penser.
 
 ### 2. Chaque jeu
 
@@ -103,6 +114,8 @@ Clic droit sur l'icône → **Aperçu sans le jeu (1 min)** : ton profil affiche
 **Hogwarts Legacy** : rien à faire. L'appli lit les sauvegardes dans `%LOCALAPPDATA%\Hogwarts Legacy\Saved\SaveGames`.
 
 **Blade & Sorcery** : rien à faire. L'appli lit le journal du jeu (`AppData\LocalLow\Warpfrog\BladeAndSorcery\Player.log`) et tes personnages dans `Documents\My Games\BladeAndSorcery`.
+
+**Star Citizen** : rien à faire. L'appli lit seulement `Game.log`, le journal que le jeu écrit, et ne touche pas au programme. Elle trouve le dossier du jeu grâce au lanceur RSI.
 
 **Star Wars Jedi, Sniper Elite, Sniper Ghost Warrior** : rien à faire.
 
@@ -133,7 +146,7 @@ Ils s'appliquent dès que tu enregistres. En cas d'erreur de syntaxe, une bulle 
 | `showInMenus` | `true` | `false` : rien n'est affiché dans les menus |
 | `buttons` | « Regarder le live » | jusqu'à 2 boutons `{ "label": "…", "url": "https://…" }`. Tu ne vois pas tes propres boutons, seuls les autres les voient |
 
-**Dans chaque section `f1`, `elite`, `ets2`, `ats`, `hogwarts`, `blade`**
+**Dans chaque section `f1`, `elite`, `ets2`, `ats`, `hogwarts`, `blade`, `starCitizen`**
 
 | Réglage | Rôle |
 |---|---|
@@ -187,6 +200,14 @@ Ils s'appliquent dès que tu enregistres. En cas d'erreur de syntaxe, une bulle 
 | `logFile` | `""` | journal `Player.log`, s'il n'est pas à l'emplacement habituel |
 | `saveDir` | `""` | dossier des personnages (`*.chr`), s'il n'est pas à l'emplacement habituel |
 
+**Star Citizen (`starCitizen`)**
+
+| Réglage | Défaut | Rôle |
+|---|---|---|
+| `showLocation` | `true` | `false` masque le lieu, la destination et le système. Utile si tu ne veux pas qu'on te retrouve |
+| `showShip` | `true` | vaisseau à bord duquel tu es |
+| `logFile` | `""` | `Game.log`, si l'appli ne le trouve pas |
+
 **Autres jeux (`others`)**
 
 Les Star Wars Jedi et les Sniper sont dans cette section, un bloc par jeu. Tu peux y ajouter n'importe quel jeu :
@@ -229,6 +250,7 @@ Le jeu reste réglé sur 20777. Elite, ETS 2 et ATS ne sont pas concernés : le 
 | `Hogwarts Legacy : en attente de la première sauvegarde` | normal au lancement : le lieu apparaît à la première sauvegarde automatique, ou fais une sauvegarde manuelle |
 | `sauvegardes introuvables` | indique le dossier dans `hogwarts.saveDir` |
 | `Blade & Sorcery : journal introuvable` | indique le fichier dans `blade.logFile` |
+| `Star Citizen : préparation du jeu…` | normal pendant la compilation des shaders. Si ça reste en partie, indique le fichier dans `starCitizen.logFile` |
 | `lancé, sans télémétrie` (ETS 2 / ATS) | plugin absent, voir « Chaque jeu ». Si `log.txt` parle de révision, le plugin n'est pas en version 1.12 |
 
 Le journal (`log.txt`, menu **Ouvrir le journal**) note chaque présence envoyée et chaque problème.
