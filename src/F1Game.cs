@@ -225,8 +225,12 @@ public static class F1Presence
             string who = string.Join(" · ", new[] { team2, mode }.OfType<string>());
             if (who.Length > 0) p.Pages.Add(("🏎️ " + who, sky));
             else if (sky != null) p.Pages.Add((sky, null));
+            // Pas avant 200 km/h : la pointe grimperait à chaque envoi pendant le premier tour
+            string? top = cfg.F1.ShowSpeed && s.Spectating == 0 && s.TopSpeed >= 200 ? $"🚀 Pointe {s.TopSpeed} km/h" : null;
+            string? wear = F1Data.IsRace(s.SessionType) && tyre != null && me.TyreAge > 0 ? $"{tyre} · {me.TyreAge} tour{(me.TyreAge > 1 ? "s" : "")}" : null;
             if (F1Data.IsRace(s.SessionType) && cfg.F1.ShowLapTimes && me.BestLapMs > 0)
-                p.Pages.Add(($"⏱️ Meilleur tour {F1Data.LapTime(me.BestLapMs)}", tyre != null && me.TyreAge > 0 ? $"{tyre} · {me.TyreAge} tour{(me.TyreAge > 1 ? "s" : "")}" : null));
+                p.Pages.Add(($"⏱️ Meilleur tour {F1Data.LapTime(me.BestLapMs)}", (top, wear) is (null, null) ? null : string.Join(" · ", new[] { top, wear }.OfType<string>())));
+            else if (top != null) p.Pages.Add((top, wear));
         }
         return p;
     }
@@ -250,7 +254,7 @@ static class F1Demo
         {
             Format = 2024, HasSession = true, LastAnyPacket = now, LastTrackPacket = now, LastTimeAdvance = now,
             SessionSeenAt = now.AddMinutes(-31), ActiveCars = 20, PlayerIdx = 0, GameMode = 23,
-            TrackId = 5, SessionType = 15, TotalLaps = 78, SessionTime = 1840, TrackTemp = 41,
+            TrackId = 5, SessionType = 15, TotalLaps = 78, SessionTime = 1840, TrackTemp = 41, TopSpeed = 288,
         };
         var me = s.Cars[0];
         me.TeamId = 8; me.Position = 3; me.LapNum = 24; me.Grid = 6; me.VisualTyre = 17; me.DriverStatus = 4; me.ResultStatus = 2;

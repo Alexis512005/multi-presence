@@ -37,9 +37,11 @@ Le nom d'un porte-vaisseaux n'apparaît que pour le tien ; pour les autres, c'es
 
 | Situation | Ligne 1 | Ligne 2 |
 |---|---|---|
-| Livraison | `🚚 Phoenix → Las Vegas` | `Tracteurs (18 t) · 250 mi restants` |
-| Sans livraison | `🚚 Sans livraison` | `Peterbilt 579` |
+| Livraison | `🚚 Phoenix → Las Vegas` | `Tracteurs (18 t) · 250 mi restants · 55 mph` |
+| Sans livraison | `🚚 Sans livraison` | `Peterbilt 579 · 55 mph` |
 | Sans plugin de télémétrie | `Au volant` | — |
+
+La vitesse est arrondie à 5 près et disparaît à l'arrêt, en pause ou en marche arrière. Elle a quelques secondes de retard : Discord limite le nombre de mises à jour.
 
 **Hogwarts Legacy**
 
@@ -121,7 +123,7 @@ Toutes les 30 secondes, la présence change de page, puis revient aux infos de b
 |---|---|
 | Star Citizen | contrat en cours et objectif : `📋 2 contrats en cours`, `Livrez 283 SCU de Hydrogen à …` |
 | Elite Dangerous | chantier de colonisation (`🏗️ Chantier : Fozard Platform`, `Avancement 54 %`), mission, commandant et vaisseau |
-| F1 24, F1 25 | écurie, mode et météo ; meilleur tour et usure des pneus en course |
+| F1 24, F1 25 | écurie, mode et météo ; vitesse de pointe de la session (`🚀 Pointe 342 km/h`), avec le meilleur tour et l'usure des pneus en course |
 | ETS 2 / ATS | camion et cargaison |
 | Hogwarts Legacy | personnage, maison et niveau |
 | Blade & Sorcery | ennemis vaincus et morts |
@@ -202,7 +204,7 @@ La section `f125` n'a que les réglages communs (`enabled`, `name`, `image`, `pr
 |---|---|---|
 | `udpPort` | `20777` | port UDP réglé dans le jeu |
 | `forwardTo` | `[]` | renvoi de la télémétrie vers d'autres applis (voir plus bas) |
-| `showFlags`, `showPosition`, `showLapTimes`, `showTyres`, `showTeam`, `showWeather` | `true` | affiche ou masque chaque élément |
+| `showFlags`, `showPosition`, `showLapTimes`, `showTyres`, `showTeam`, `showWeather`, `showSpeed` | `true` | affiche ou masque chaque élément (`showSpeed` : vitesse de pointe) |
 
 **Elite Dangerous (`elite`)**
 
@@ -221,6 +223,7 @@ La section `f125` n'a que les réglages communs (`enabled`, `name`, `image`, `pr
 |---|---|---|
 | `showJob` | `true` | trajet, cargaison et distance |
 | `showTruck` | `true` | marque et modèle du camion |
+| `showSpeed` | `true` | vitesse du moment, en km/h (ETS 2) ou en mph (ATS) |
 | `telemetryUrl` | `""` | vide : lit le plugin. Sinon, adresse d'un service de télémétrie à utiliser à la place |
 
 **Hogwarts Legacy (`hogwarts`)**

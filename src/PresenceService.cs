@@ -212,9 +212,10 @@ public sealed class PresenceService : IDisposable
         {
             if (_ipc is not { Ready: true } || !_ipc.SetActivity(presence?.ToJson())) return;
             // Une page qui revient sans changement n'est pas réécrite dans le journal
-            string text = presence == null ? "Présence effacée" : "Présence : " + presence.Describe();
+            string text = presence == null ? "Présence effacée" : "Présence : " + presence.LogText();
+            string? last = _loggedPages.GetValueOrDefault(_page);
             if (!_carousel) _loggedPages.Clear();
-            if (_loggedPages.GetValueOrDefault(_page) != text) AppLog.Write(text);
+            if (last != text) AppLog.Write(text);
             _loggedPages[_page] = text;
         }
         _shown = presence;

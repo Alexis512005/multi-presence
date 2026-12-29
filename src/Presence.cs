@@ -10,6 +10,8 @@ public sealed class Presence
     public string? Name, Details, State, LargeImage, LargeText, SmallImage, SmallText;
     public long? Start, End;
     public List<ButtonConfig> Buttons { get; } = new();
+    /// <summary>Partie de la ligne 2 qui change sans arrêt (vitesse) : ses changements ne sont pas écrits dans le journal.</summary>
+    public string? Live;
     /// <summary>Autres pages du carrousel (lignes 1 et 2) : mission, contrat, chantier… La page de base est celle de la présence.</summary>
     public List<(string Details, string? State)> Pages { get; } = new();
 
@@ -64,6 +66,9 @@ public sealed class Presence
     }
 
     public string Describe() => string.Join(" — ", new[] { Name, Details, State }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+    /// <summary>Pour le journal : sans la partie qui bouge sans arrêt.</summary>
+    public string LogText() => Live == null ? Describe() : Describe().Replace(" · " + Live, "").Replace(" — " + Live, "");
 
     /// <summary>Base commune à tous les jeux : nom, image et boutons.</summary>
     public static Presence For(Config cfg, GameConfig game)

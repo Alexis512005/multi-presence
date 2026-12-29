@@ -10,6 +10,8 @@ public sealed class TruckState
     public bool Live, Paused, OnJob;
     public string From = "", To = "", Cargo = "", Brand = "", Model = "";
     public double MassKg, DistanceM;
+    /// <summary>Vitesse en m/s, négative en marche arrière.</summary>
+    public double SpeedMs;
 
     /// <summary>Au menu principal, la télémétrie est active mais il n'y a ni camion ni livraison.</summary>
     public bool Driving => Live && (OnJob || Brand.Length > 0 || Model.Length > 0);
@@ -136,6 +138,7 @@ public sealed class TruckGame : IGame
             Paused = b[4] != 0,
             OnJob = b[4300] != 0,
             MassKg = BitConverter.ToSingle(b, 748),
+            SpeedMs = BitConverter.ToSingle(b, 948),
             DistanceM = BitConverter.ToSingle(b, 1060),
             Brand = Text(2364),
             Model = Text(2492),
@@ -168,6 +171,7 @@ public sealed class TruckGame : IGame
                 To = Str(j, "JobValues.CityDestination"),
                 Cargo = Str(j, "JobValues.CargoValues.Name"),
                 MassKg = Num(j, "JobValues.CargoValues.Mass"),
+                SpeedMs = Num(j, "TruckValues.CurrentValues.DashboardValues.Speed.Value"),
                 DistanceM = Num(j, "NavigationValues.NavigationDistance"),
                 Brand = Str(j, "TruckValues.ConstantsValues.Brand"),
                 Model = Str(j, "TruckValues.ConstantsValues.Name"),
@@ -182,6 +186,7 @@ public sealed class TruckGame : IGame
                 To = Str(j, "job.destinationCity"),
                 Cargo = Str(j, "trailer.name"),
                 MassKg = Num(j, "trailer.mass"),
+                SpeedMs = Num(j, "truck.speed") / 3.6,
                 DistanceM = Num(j, "navigation.estimatedDistance"),
                 Brand = Str(j, "truck.make"),
                 Model = Str(j, "truck.model"),
@@ -221,12 +226,20 @@ public static class TruckPresence
             if (Distance(s.DistanceM, miles) is { } left) st.Add(left);
         }
         else if (c.ShowTruck && truck.Length > 0) st.Add(truck);
+        if (c.ShowSpeed && !s.Paused && Speed(s.SpeedMs, miles) is { } speed) st.Add(p.Live = speed);
         p.State = st.Count > 0 ? string.Join(" · ", st) : null;
 
         p.LargeText = c.ShowTruck && truck.Length > 0 ? truck : null;
         if (job && c.ShowTruck && truck.Length > 0) p.Pages.Add(("🚛 " + truck, s.Cargo.Length > 0 ? "📦 " + s.Cargo : null));
         if (cfg.ShowTimer && gameStart.HasValue) p.Start = Presence.Unix(gameStart.Value);
         return p;
+    }
+
+    // À 5 près : Discord limite les mises à jour. Rien à l'arrêt, en manœuvre ou en marche arrière.
+    static string? Speed(double ms, bool miles)
+    {
+        double v = Math.Round(ms * (miles ? 2.236936 : 3.6) / 5) * 5;
+        return v is >= 10 and < 300 ? $"{v:0} {(miles ? "mph" : "km/h")}" : null;
     }
 
     // Arrondi large : la présence ne change pas à chaque kilomètre
@@ -245,6 +258,6 @@ static class TruckDemo
     public static TruckState Delivery() => new()
     {
         Live = true, OnJob = true, From = "Phoenix", To = "Las Vegas", Cargo = "Machines agricoles", MassKg = 18200,
-        DistanceM = 395_000, Brand = "Peterbilt", Model = "579",
+        DistanceM = 395_000, Brand = "Peterbilt", Model = "579", SpeedMs = 24.6,
     };
 }

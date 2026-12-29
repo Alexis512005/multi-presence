@@ -31,6 +31,8 @@ public sealed class F1State
                TrackLength, GamePaused, Spectating, SpecIdx = 255, SafetyCar, Network, GameMode = -1, ActiveCars, LobbyPlayers;
     public byte[] Weekend = Array.Empty<byte>();
     public int FinalPosition, FinalGrid, FinalResult;
+    /// <summary>Vitesse de pointe du joueur depuis le début de la session, en km/h.</summary>
+    public int TopSpeed;
     public Car[] Cars = NewCars();
 
     public static Car[] NewCars() => Enumerable.Range(0, F1Parser.MaxCars).Select(_ => new Car()).ToArray();
@@ -102,6 +104,7 @@ public static class F1Parser
             case 2: Laps(s, b); break;
             case 3: Event(s, b, now); break;
             case 4: Participants(s, b); break;
+            case 6: Speed(s, b); break;
             case 7: Status(s, b); break;
             case 8: FinalClassification(s, b, now); break;
             case 11: History(s, b); break;
@@ -117,7 +120,7 @@ public static class F1Parser
         s.HasSession = false;
         ClearEnd(s);
         s.FinalPosition = s.FinalGrid = s.FinalResult = 0;
-        s.ActiveCars = 0;
+        s.ActiveCars = s.TopSpeed = 0;
         s.Cars = F1State.NewCars();
     }
 
@@ -209,6 +212,15 @@ public static class F1Parser
             s.Cars[i].VisualTyre = b[o + 26];
             s.Cars[i].TyreAge = b[o + 27];
         }
+    }
+
+    // Télémétrie : 60 octets par voiture, 59 au format 2026, puis 3 octets. La vitesse (km/h) vient en premier.
+    static void Speed(F1State s, ReadOnlySpan<byte> b)
+    {
+        int cars = s.Format >= 2026 ? 24 : 22, size = (b.Length - Header - 3) / cars, o = Header + s.PlayerIdx * size;
+        if (size is not (59 or 60) || s.PlayerIdx >= cars || s.Spectating != 0) return;
+        int speed = U16(b, o);
+        if (speed < 500 && speed > s.TopSpeed) s.TopSpeed = speed;
     }
 
     static void FinalClassification(F1State s, ReadOnlySpan<byte> b, DateTime now)

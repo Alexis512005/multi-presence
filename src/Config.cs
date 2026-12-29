@@ -36,6 +36,8 @@ public sealed class F1Config : GameConfig
     public bool ShowTyres { get; set; } = true;
     public bool ShowTeam { get; set; } = true;
     public bool ShowWeather { get; set; } = true;
+    /// <summary>Vitesse de pointe de la session, dans le carrousel.</summary>
+    public bool ShowSpeed { get; set; } = true;
 
     public F1Config() { Name = "F1 24"; Image = "https://cdn.cloudflare.steamstatic.com/steam/apps/2488620/library_600x900.jpg"; Process = "F1_24"; }
 }
@@ -77,6 +79,7 @@ public sealed class TruckConfig : GameConfig
     public string TelemetryUrl { get; set; } = "";
     public bool ShowJob { get; set; } = true;
     public bool ShowTruck { get; set; } = true;
+    public bool ShowSpeed { get; set; } = true;
 }
 
 public sealed class HogwartsConfig : GameConfig
