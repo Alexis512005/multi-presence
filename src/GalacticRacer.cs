@@ -51,6 +51,13 @@ public sealed class GalacticRacer : IGameDetails
         public string Stage = "";
         public bool Online, Paused;
 
+        // En multijoueur, les étapes s'appellent « ESimpleRaceGameModeState::Racing » ; en solo, « Racing » tout court
+        static readonly HashSet<string> SoloStages = new(StringComparer.Ordinal)
+        {
+            "WaitForPlayersToArrive", "WaitForLevelToLoad", "WaitForClientsToBeReady", "IntroSequence", "PrepareForEventStart",
+            "IgnitionSequence", "Countdown", "RollingStart", "RollingRestart", "Racing", "Outro", "RollingOutro", "Results", "Leaving",
+        };
+
         public void Apply(string kind, string value)
         {
             if (kind == "Map")
@@ -64,8 +71,8 @@ public sealed class GalacticRacer : IGameDetails
             if (value == "InProgress_Paused") Paused = true;
             else if (value.StartsWith("InProgress_InHud", StringComparison.Ordinal)) Paused = false;
             int sep = value.IndexOf("GameModeState::", StringComparison.Ordinal);
-            if (sep < 0) return;
-            string stage = value[(sep + 15)..];
+            if (sep < 0 && !SoloStages.Contains(value)) return;
+            string stage = sep < 0 ? value : value[(sep + 15)..];
             if (stage.StartsWith("Pvp", StringComparison.Ordinal)) Online = true;
             Stage = stage;
             if (stage != "Racing") Paused = false;

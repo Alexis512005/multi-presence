@@ -169,6 +169,14 @@ public static class F1Parser
             c.DriverStatus = b[o + 44];
             c.ResultStatus = b[o + 45];
         }
+
+        // F1 25 compte les places de départ à partir de 0 en course (et à partir de 1 dans le classement final) : une seule voiture porte alors le 0, le poleman
+        if (s.GameYear >= 25)
+        {
+            var active = s.Cars.Where(c => c.Position > 0).ToList();
+            if (active.Count > 1 && active.Count(c => c.Grid == 0) == 1 && active.All(c => c.Grid < active.Count))
+                foreach (var c in active) c.Grid++;
+        }
     }
 
     static void Participants(F1State s, ReadOnlySpan<byte> b)
