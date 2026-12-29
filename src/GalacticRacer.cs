@@ -8,41 +8,57 @@ namespace MultiPresence;
 /// <summary>
 /// Star Wars: Galactic Racer : le jeu note en direct ses étapes (« breadcrumbs » du rapporteur d'erreurs Sentry, au format
 /// MessagePack) : carte chargée, compte à rebours, course, résultats. Deux fichiers se relaient, une centaine d'étapes chacun.
+/// La place et le record viennent des sauvegardes (GalacticSaves), un peu après l'arrivée ; la place pendant la course n'est écrite nulle part.
 /// </summary>
 public sealed class GalacticRacer : IGameDetails
 {
     readonly string _root;
+    GalacticSaves _saves;
+    GalacticResult? _result;
     State _s = new();
     DateTime? _session;
     DateTime _next, _seen, _fileTime;
 
-    public GalacticRacer(string? root = null) => _root = root
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StarWarsGalacticRacer");
+    public GalacticRacer(string? root = null)
+    {
+        _root = root ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StarWarsGalacticRacer");
+        _saves = new GalacticSaves(_root);
+    }
 
     public GameDetails? Read(DateTime? gameStart, DateTime now)
     {
-        if (gameStart != _session) { _session = gameStart; _s = new State(); _next = _fileTime = DateTime.MinValue; _seen = gameStart ?? DateTime.MaxValue; }
-        if (gameStart is not { } start || now < _next) return Describe(_s);
+        if (gameStart != _session) { _session = gameStart; _s = new State(); _saves = new GalacticSaves(_root); _result = null; _next = _fileTime = DateTime.MinValue; _seen = gameStart ?? DateTime.MaxValue; }
+        if (gameStart is not { } start || now < _next) return Describe(_s, _result);
         _next = now.AddSeconds(2);
         try
         {
             if (!Directory.Exists(_root)) return null;
             var files = new DirectoryInfo(_root).EnumerateFiles("__sentry-breadcrumb*", SearchOption.AllDirectories).Where(f => f.LastWriteTimeUtc >= start).ToList();
             var newest = files.Count == 0 ? DateTime.MinValue : files.Max(f => f.LastWriteTimeUtc);
-            if (newest <= _fileTime) return Describe(_s);
-            var steps = new List<(DateTime Time, string Kind, string Value)>();
-            foreach (var f in files)
+            if (newest > _fileTime)
             {
-                using var fs = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                var data = new byte[fs.Length];
-                int n = fs.ReadAtLeast(data, data.Length, throwOnEndOfStream: false);
-                steps.AddRange(Steps(data.AsSpan(0, n)));
+                var steps = new List<(DateTime Time, string Kind, string Value)>();
+                foreach (var f in files)
+                {
+                    using var fs = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    var data = new byte[fs.Length];
+                    int n = fs.ReadAtLeast(data, data.Length, throwOnEndOfStream: false);
+                    steps.AddRange(Steps(data.AsSpan(0, n)));
+                }
+                foreach (var (time, kind, value) in steps.Where(s => s.Time > _seen).OrderBy(s => s.Time))
+                {
+                    var race = _s.RaceMapAt;
+                    _s.Apply(kind, value, time);
+                    if (_s.RaceMapAt != race) _saves.RaceStarted(time);
+                    _seen = time;
+                }
+                _fileTime = newest;
             }
-            foreach (var (time, kind, value) in steps.Where(s => s.Time > _seen).OrderBy(s => s.Time)) { _s.Apply(kind, value); _seen = time; }
-            _fileTime = newest;
+            _saves.Refresh(now);
+            _result = _s.Finished && Planet(_s.RaceMap) is { } planet ? _saves.Result(planet.Code) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        return Describe(_s);
+        return Describe(_s, _result);
     }
 
     public sealed class State
@@ -50,6 +66,13 @@ public sealed class GalacticRacer : IGameDetails
         public string Map = "";
         public string Stage = "";
         public bool Online, Paused;
+        /// <summary>Dernière course chargée, et quand. Le paddock et les menus n'en sont pas.</summary>
+        public string RaceMap = "";
+        public DateTime RaceMapAt;
+        /// <summary>Feu vert de la course en cours.</summary>
+        public DateTime? RaceStart;
+        /// <summary>La dernière course chargée est allée jusqu'à l'arrivée.</summary>
+        public bool Finished;
 
         // En multijoueur, les étapes s'appellent « ESimpleRaceGameModeState::Racing » ; en solo, « Racing » tout court
         static readonly HashSet<string> SoloStages = new(StringComparer.Ordinal)
@@ -58,14 +81,16 @@ public sealed class GalacticRacer : IGameDetails
             "IgnitionSequence", "Countdown", "RollingStart", "RollingRestart", "Racing", "Outro", "RollingOutro", "Results", "Leaving",
         };
 
-        public void Apply(string kind, string value)
+        public void Apply(string kind, string value, DateTime time = default)
         {
             if (kind == "Map")
             {
                 Map = value;
                 Stage = "";
                 Paused = false;
+                RaceStart = null;
                 if (value.Contains("FrontEnd", StringComparison.OrdinalIgnoreCase)) Online = false;
+                else if (!value.Contains("Paddock", StringComparison.OrdinalIgnoreCase)) (RaceMap, RaceMapAt, Finished) = (value, time, false);
                 return;
             }
             if (value == "InProgress_Paused") Paused = true;
@@ -76,26 +101,42 @@ public sealed class GalacticRacer : IGameDetails
             if (stage.StartsWith("Pvp", StringComparison.Ordinal)) Online = true;
             Stage = stage;
             if (stage != "Racing") Paused = false;
+            if (stage == "Racing") RaceStart ??= time == default ? null : time;
+            else if (stage is "PrepareForEventStart" or "Leaving" or "Outro") RaceStart = null;
+            if (stage is "Outro" or "RollingOutro") Finished = true;
         }
     }
 
     // Noms de code des planètes, reconnus à leurs décors : usines d'acide = Sentinel I, monastère = Ando Prime, Ravager = Jakku…
-    static readonly Dictionary<string, string> Planets = new(StringComparer.OrdinalIgnoreCase)
+    static readonly Dictionary<string, (string Name, string Code)> Planets = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Corgi"] = "Ando Prime", ["Dalmatian"] = "Lantaana", ["Husky"] = "Sentinel I", ["Mastiff"] = "Jakku",
-        ["Spaniel"] = "Crait", ["Beagle"] = "Tatooine", ["Whippet"] = "Derven Acos",
+        ["Corgi"] = ("Ando Prime", "COR"), ["Dalmatian"] = ("Lantaana", "DAL"), ["Husky"] = ("Sentinel I", "HSK"), ["Mastiff"] = ("Jakku", "MAS"),
+        ["Spaniel"] = ("Crait", "SPA"), ["Beagle"] = ("Tatooine", "BGL"), ["Whippet"] = ("Derven Acos", "WHP"),
     };
 
-    public static GameDetails? Describe(State s)
+    static (string Name, string Code)? Planet(string map) =>
+        Regex.Match(map, "^L_([A-Za-z]+)_") is { Success: true } m && Planets.TryGetValue(m.Groups[1].Value, out var p) ? p : null;
+
+    public static string Time(double seconds)
+    {
+        var t = TimeSpan.FromMilliseconds(Math.Round(seconds * 1000));
+        return $"{(int)t.TotalMinutes}:{t.Seconds:00}.{t.Milliseconds:000}";
+    }
+
+    public static GameDetails? Describe(State s, GalacticResult? result = null)
     {
         if (s.Map.Length == 0 && s.Stage.Length == 0) return null;
         var m = Regex.Match(s.Map, "^L_([A-Za-z]+)_(.+)$");
-        string? planet = m.Success ? Planets.GetValueOrDefault(m.Groups[1].Value) : null;
+        string? planet = Planet(s.Map)?.Name;
         string kind = m.Success ? m.Groups[2].Value : "";
-        if (s.Map.Contains("FrontEnd", StringComparison.OrdinalIgnoreCase)) return new GameDetails("Dans les menus") { Menu = true };
+        string? score = result == null ? null : result.Place > 0 ? $"P{result.Place}" : (result.NewBest ? "nouveau record " : "record ") + Time(result.Best);
+        string? last = score == null || Planet(s.RaceMap) is not { } raced ? null : $"Dernière course : {raced.Name}, {score}";
+        if (s.Map.Contains("FrontEnd", StringComparison.OrdinalIgnoreCase)) return new GameDetails("Dans les menus", last) { Menu = true };
 
         string on = planet != null ? " · " + planet : "";
-        string line1 = kind.StartsWith("Paddock", StringComparison.OrdinalIgnoreCase) ? "🔧 Au paddock" + on
+        bool paddock = kind.StartsWith("Paddock", StringComparison.OrdinalIgnoreCase);
+        string line1 = paddock ? "🔧 Au paddock" + on
+            : s.Paused ? "⏸️ En pause" + on
             : s.Paused ? "⏸️ En pause" + on
             : s.Stage switch
             {
@@ -106,9 +147,11 @@ public sealed class GalacticRacer : IGameDetails
                 _ => planet != null ? "🪐 " + planet : "En jeu",
             };
         var line2 = new List<string>();
+        if (paddock && last != null) line2.Add(last);
+        else if (score != null) line2.Add(result!.Place > 0 ? "Arrivée " + score : "⏱️ " + char.ToUpper(score[0]) + score[1..]);
         if (kind.StartsWith("Plane", StringComparison.OrdinalIgnoreCase)) line2.Add("Podracers");
         if (s.Online) line2.Add("Multijoueur");
-        return new GameDetails(line1, line2.Count == 0 ? null : string.Join(" · ", line2));
+        return new GameDetails(line1, line2.Count == 0 ? null : string.Join(" · ", line2)) { Since = s.Stage == "Racing" ? s.RaceStart : null };
     }
 
     /// <summary>Étapes utiles d'un fichier. Une fin tronquée (écriture en cours) est ignorée.</summary>

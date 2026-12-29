@@ -5,6 +5,8 @@ public sealed record GameDetails(string Line1, string? Line2 = null)
 {
     /// <summary>Le jeu est dans ses menus : rien n'est affiché si showInMenus est à false.</summary>
     public bool Menu { get; init; }
+    /// <summary>Le chrono part de cet instant (UTC) au lieu du lancement du jeu : départ d'une course…</summary>
+    public DateTime? Since { get; init; }
 }
 
 public interface IGameDetails

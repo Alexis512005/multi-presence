@@ -88,9 +88,9 @@ La planète vient des sauvegardes : elle se met à jour quand le jeu sauvegarde,
 | Situation | Ligne 1 | Ligne 2 |
 |---|---|---|
 | Course | `🚦 Sur la ligne de départ · Crait`, `🏁 En course · Lantaana`, `🏆 Course terminée · Jakku` | `Podracers`, `Multijoueur` |
-| Entre les courses | `🔧 Au paddock · Ando Prime` | — |
+| Entre les courses | `🔧 Au paddock · Ando Prime`, `Dans les menus` | `Dernière course : Jakku, P2` (campagne), `Dernière course : Crait, record 2:46.750` (épreuve chronométrée) |
 
-En direct : l'appli lit la liste d'étapes que le jeu écrit pour son rapporteur d'erreurs. La position et le nom du circuit n'y sont pas.
+En direct : l'appli lit la liste d'étapes que le jeu écrit pour son rapporteur d'erreurs. Pendant la course, le chrono de Discord part du feu vert (il continue si tu mets en pause). La place à l'arrivée et le record viennent des sauvegardes, quelques secondes après la course. La place pendant la course et le nom du circuit ne figurent pas dans ces fichiers, et le résultat en multijoueur n'est pas affiché.
 
 **X4: Foundations**
 

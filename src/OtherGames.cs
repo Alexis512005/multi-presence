@@ -62,7 +62,7 @@ public sealed class OtherGames : IGame
     public static Presence Build(OtherGameConfig game, Config cfg, GameDetails? details, DateTime? started)
     {
         string text = string.IsNullOrWhiteSpace(game.Text) ? "En jeu" : game.Text.Trim();
-        var p = Presence.Menus(cfg, game, started, details?.Line1 ?? text);
+        var p = Presence.Menus(cfg, game, details?.Since ?? started, details?.Line1 ?? text);
         p.State = details?.Line2;
         return p;
     }
