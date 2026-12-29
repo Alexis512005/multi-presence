@@ -1,6 +1,6 @@
 namespace MultiPresence;
 
-/// <summary>Tables de la spécification « F1 24 UDP Specification » (annexes), traduites.</summary>
+/// <summary>Tables des spécifications UDP de F1 24, F1 25 et de l'extension 2026 (annexes), traduites.</summary>
 static class F1Data
 {
     public sealed record Track(string Name, string Circuit, string Iso);
@@ -43,7 +43,14 @@ static class F1Data
         new("Losail", "Circuit international de Losail", "qa"),
     };
 
-    public static Track? TrackOf(int id) => id >= 0 && id < Tracks.Length ? Tracks[id] : null;
+    public static Track? TrackOf(int id) => id switch
+    {
+        39 => new("Silverstone (inversé)", "Silverstone, sens inverse", "gb"),
+        40 => new("Spielberg (inversé)", "Red Bull Ring, sens inverse", "at"),
+        41 => new("Zandvoort (inversé)", "Zandvoort, sens inverse", "nl"),
+        42 => new("Madrid", "Circuit de Madrid", "es"),
+        _ => id >= 0 && id < Tracks.Length ? Tracks[id] : null,
+    };
 
     // Index = m_sessionType
     static readonly string[] Sessions =
@@ -69,8 +76,7 @@ static class F1Data
     public static string? GameMode(int id) => id switch
     {
         0 => "Mode événement",
-        3 => "Grand Prix",
-        4 => "Grand Prix '23",
+        3 or 4 => "Grand Prix",
         5 => "Contre-la-montre",
         6 => "Écran partagé",
         7 => "Multijoueur personnalisé",
@@ -88,17 +94,31 @@ static class F1Data
         23 => "Carrière pilote",
         24 => "Carrière en ligne",
         25 => "Carrière My Team",
-        26 => "Carrière défis",
+        26 or 30 => "Carrière défis",
+        27 => "Carrière My Team",
+        28 => "Carrière pilote",
+        29 => "Carrière en ligne",
+        75 => "Mode histoire",
         _ => null,
     };
 
-    public static string? Team(int id, int myTeam)
+    public static string? Team(int id, int myTeam, int gameYear)
     {
         if (myTeam == 1) return "Mon écurie";
         return id switch
         {
             0 => "Mercedes", 1 => "Ferrari", 2 => "Red Bull Racing", 3 => "Williams", 4 => "Aston Martin",
-            5 => "Alpine", 6 => "RB", 7 => "Haas", 8 => "McLaren", 9 => "Sauber",
+            5 => "Alpine", 6 => gameYear >= 25 ? "Racing Bulls" : "RB", 7 => "Haas", 8 => "McLaren", 9 => "Sauber",
+            // F1 24 dans F1 25
+            185 => "Mercedes", 186 => "Ferrari", 187 => "Red Bull Racing", 188 => "Williams", 189 => "Aston Martin",
+            190 => "Alpine", 191 => "RB", 192 => "Haas", 193 => "McLaren", 194 => "Sauber",
+            // Saison 2026
+            476 => "Mercedes", 477 => "Ferrari", 478 => "Red Bull Racing", 479 => "Williams", 480 => "Aston Martin",
+            481 => "Alpine", 482 => "Racing Bulls", 483 => "Haas", 484 => "McLaren", 485 => "Audi", 486 => "Cadillac",
+            // F2 2024 et 2025
+            158 or 465 => "ART Grand Prix", 159 or 466 => "Campos Racing", 160 or 467 => "Rodin Motorsport", 161 or 468 => "AIX Racing",
+            162 or 469 => "DAMS", 163 or 470 => "Hitech", 164 or 471 => "MP Motorsport", 165 or 472 => "Prema Racing",
+            166 or 473 => "Trident", 167 or 474 => "Van Amersfoort Racing", 168 or 475 => "Invicta Racing",
             _ => null,
         };
     }

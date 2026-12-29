@@ -13,12 +13,14 @@ public sealed class OtherGames : IGame
     sealed record Entry(string Key, OtherGameConfig Cfg, Regex Pattern);
 
     readonly HashSet<string> _open = new();
-    // Jeux dont les sauvegardes donnent des détails, par identifiant
+    // Jeux dont les fichiers donnent des détails, par identifiant
     readonly Dictionary<string, IGameDetails> _details = new()
     {
         ["sniperElite4"] = new SniperElite4(),
         ["jediFallenOrder"] = new JediSaves("JediFallenOrder"),
         ["jediSurvivor"] = new JediSaves("JediSurvivor"),
+        ["galacticRacer"] = new GalacticRacer(),
+        ["x4Foundations"] = new X4Saves(),
     };
     Config _cfg = new();
     List<Entry> _entries = new();
@@ -52,6 +54,8 @@ public sealed class OtherGames : IGame
         if (_current is not { } g) return new GameView(false, null, null, "");
 
         var details = _details.GetValueOrDefault(g.Key)?.Read(_started, now);
+        if (details is { Menu: true })
+            return new GameView(true, _started, _cfg.ShowInMenus ? Build(g.Cfg, _cfg, details, _started) : null, g.Cfg.Name + " : dans les menus");
         return new GameView(true, _started, Build(g.Cfg, _cfg, details, _started), g.Cfg.Name + " : en jeu");
     }
 

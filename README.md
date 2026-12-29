@@ -1,6 +1,6 @@
 # Multi Presence
 
-Une seule appli qui affiche sur ton profil Discord ce que tu fais dans **F1 24**, **Elite Dangerous**, **Euro Truck Simulator 2**, **American Truck Simulator**, **Hogwarts Legacy**, **Blade & Sorcery**, **Star Citizen**, **Star Wars Jedi: Fallen Order** et **Survivor**, les **Sniper Elite** et les **Sniper Ghost Warrior**. Tu peux aussi ajouter tes propres jeux. Rien n'est injecté dans les jeux. Beat Saber n'est pas géré, car un mod s'en charge déjà.
+Une seule appli qui affiche sur ton profil Discord ce que tu fais dans **F1 24**, **F1 25** (et son extension 2026), **Elite Dangerous**, **Euro Truck Simulator 2**, **American Truck Simulator**, **Hogwarts Legacy**, **Blade & Sorcery**, **Star Citizen**, **Star Wars Jedi: Fallen Order** et **Survivor**, **Star Wars: Galactic Racer**, **X4: Foundations**, les **Sniper Elite** et les **Sniper Ghost Warrior**. Tu peux aussi ajouter tes propres jeux. Rien n'est injecté dans les jeux. Beat Saber n'est pas géré, car un mod s'en charge déjà.
 
 L'appli reconnaît toute seule le jeu lancé. Si plusieurs jeux tournent, le dernier lancé est affiché.
 
@@ -8,7 +8,7 @@ Elle remplace l'ancienne appli « F1 24 Rich Presence ». Si celle-ci tourne enc
 
 ## Ce qui s'affiche
 
-**F1 24**
+**F1 24 et F1 25**
 
 | Situation | Ligne 1 | Ligne 2 | Chrono |
 |---|---|---|---|
@@ -83,6 +83,24 @@ Le lieu est le dernier que le jeu a noté dans son journal : arrivée d'un voyag
 
 La planète vient des sauvegardes : elle se met à jour quand le jeu sauvegarde, par exemple à un point de méditation. Fallen Order donne la zone dans la langue du jeu, Survivor seulement la planète.
 
+**Star Wars: Galactic Racer**
+
+| Situation | Ligne 1 | Ligne 2 |
+|---|---|---|
+| Course | `🚦 Sur la ligne de départ · Crait`, `🏁 En course · Lantaana`, `🏆 Course terminée · Jakku` | `Podracers`, `Multijoueur` |
+| Entre les courses | `🔧 Au paddock · Ando Prime` | — |
+
+En direct : l'appli lit la liste d'étapes que le jeu écrit pour son rapporteur d'erreurs. La position et le nom du circuit n'y sont pas.
+
+**X4: Foundations**
+
+| Situation | Ligne 1 | Ligne 2 |
+|---|---|---|
+| Après une sauvegarde | `📍 Grand Echange I` | `Zoé Karel · 25 h de jeu` |
+| Avant la première sauvegarde | `En jeu` | — |
+
+Le secteur vient des sauvegardes (automatiques, rapides ou manuelles), avec son nom français lu dans les fichiers du jeu.
+
 **Sniper Elite et Sniper Ghost Warrior**
 
 | Situation | Ligne 1 |
@@ -103,12 +121,12 @@ Toutes les 30 secondes, la présence change de page, puis revient aux infos de b
 |---|---|
 | Star Citizen | contrat en cours et objectif : `📋 2 contrats en cours`, `Livrez 283 SCU de Hydrogen à …` |
 | Elite Dangerous | chantier de colonisation (`🏗️ Chantier : Fozard Platform`, `Avancement 54 %`), mission, commandant et vaisseau |
-| F1 24 | écurie, mode et météo ; meilleur tour et usure des pneus en course |
+| F1 24, F1 25 | écurie, mode et météo ; meilleur tour et usure des pneus en course |
 | ETS 2 / ATS | camion et cargaison |
 | Hogwarts Legacy | personnage, maison et niveau |
 | Blade & Sorcery | ennemis vaincus et morts |
 
-Une page n'apparaît que s'il y a quelque chose à montrer. Star Wars Jedi et Sniper n'ont pas de page en plus : tout tient déjà sur la page de base.
+Une page n'apparaît que s'il y a quelque chose à montrer. Star Wars Jedi, Galactic Racer, X4 et Sniper n'ont pas de page en plus : tout tient déjà sur la page de base.
 Seuls les contrats, missions et chantiers vus depuis le lancement du jeu ont un nom.
 
 Pour changer la durée : `"carouselSeconds": 30` dans `config.json` (10 au minimum, `0` pour couper le carrousel).
@@ -137,9 +155,9 @@ Clic droit sur l'icône → **Aperçu sans le jeu (1 min)** : ton profil affiche
 
 **Star Citizen** : rien à faire. L'appli lit seulement `Game.log`, le journal que le jeu écrit, et ne touche pas au programme. Elle trouve le dossier du jeu grâce au lanceur RSI.
 
-**Star Wars Jedi, Sniper Elite, Sniper Ghost Warrior** : rien à faire.
+**Star Wars Jedi, Galactic Racer, X4, Sniper Elite, Sniper Ghost Warrior** : rien à faire.
 
-**F1 24** : Paramètres → Télémétrie → UDP **activée**, IP **127.0.0.1**, port **20777**, format **2024**. En VR, le jeu a des réglages séparés : vérifie-les aussi une fois en jeu avec le casque.
+**F1 24** : Paramètres → Télémétrie → UDP **activée**, IP **127.0.0.1**, port **20777**, format **2024**. Pour **F1 25**, mêmes réglages ; les formats **2024**, **2025** et **2026** marchent tous (garde **2024** si tu renvoies aussi la télémétrie au bridge des overlays). En VR, le jeu a des réglages séparés : vérifie-les aussi une fois en jeu avec le casque.
 
 **ETS 2 / ATS** : le jeu ne donne sa télémétrie qu'à un plugin. Sans lui, Discord affiche seulement le jeu, `Au volant` et le chrono. Pour le trajet, la cargaison et la distance :
 
@@ -167,7 +185,7 @@ Ils s'appliquent dès que tu enregistres. En cas d'erreur de syntaxe, une bulle 
 | `carouselSeconds` | `30` | durée de chaque page du carrousel, `0` pour le couper |
 | `buttons` | « Regarder le live » | jusqu'à 2 boutons `{ "label": "…", "url": "https://…" }`. Tu ne vois pas tes propres boutons, seuls les autres les voient |
 
-**Dans chaque section `f1`, `elite`, `ets2`, `ats`, `hogwarts`, `blade`, `starCitizen`**
+**Dans chaque section `f1`, `f125`, `elite`, `ets2`, `ats`, `hogwarts`, `blade`, `starCitizen`**
 
 | Réglage | Rôle |
 |---|---|
@@ -176,7 +194,9 @@ Ils s'appliquent dès que tu enregistres. En cas d'erreur de syntaxe, une bulle 
 | `image` | adresse `https://…` d'une image, ou nom d'une image ajoutée dans **Rich Presence → Art Assets** sur le portail Discord. Si l'image n'existe pas, Discord affiche l'icône de l'application. Par défaut : l'affiche Steam du jeu. Un fichier du PC ne peut pas être utilisé directement |
 | `process` | nom du programme du jeu |
 
-**F1 24 (`f1`)**
+**F1 24 (`f1`) et F1 25 (`f125`)**
+
+La section `f125` n'a que les réglages communs (`enabled`, `name`, `image`, `process`). Tout ce qui suit se règle dans `f1` et vaut pour les deux jeux.
 
 | Réglage | Défaut | Rôle |
 |---|---|---|
@@ -233,7 +253,7 @@ Ils s'appliquent dès que tu enregistres. En cas d'erreur de syntaxe, une bulle 
 
 **Autres jeux (`others`)**
 
-Les Star Wars Jedi et les Sniper sont dans cette section, un bloc par jeu. Tu peux y ajouter n'importe quel jeu :
+Les Star Wars, X4 et les Sniper sont dans cette section, un bloc par jeu. Tu peux y ajouter n'importe quel jeu :
 
 ```json
 "others": {
@@ -258,7 +278,7 @@ F1 24 n'envoie sa télémétrie qu'à un seul port. Cette appli la reçoit sur 2
 - dans `config.json`, section `f1` : `"forwardTo": ["127.0.0.1:20778"]`
 - l'autre appli écoute sur 20778 : pour le bridge, utilise le raccourci **Lancer-bridge (port 20778)**.
 
-Le jeu reste réglé sur 20777. Elite, ETS 2 et ATS ne sont pas concernés : le bridge et cette appli peuvent les lire en même temps.
+Le jeu reste réglé sur 20777. F1 25 est renvoyé de la même façon, mais l'autre appli doit savoir lire son format : le bridge des overlays n'accepte que le format 2024, à choisir alors dans les réglages de F1 25. Elite, ETS 2 et ATS ne sont pas concernés : le bridge et cette appli peuvent les lire en même temps.
 
 ## Dépannage
 

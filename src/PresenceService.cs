@@ -41,7 +41,7 @@ public sealed class PresenceService : IDisposable
         _dryRun = dryRun;
         _games = new (IGame, Func<Config, bool>)[]
         {
-            (new F1Game(f1Port), c => c.F1.Enabled),
+            (new F1Game(f1Port), c => c.F1.Enabled || c.F125.Enabled),
             (new EliteGame(), c => c.Elite.Enabled),
             (new TruckGame("Euro Truck Simulator 2", miles: false, c => c.Ets2), c => c.Ets2.Enabled),
             (new TruckGame("American Truck Simulator", miles: true, c => c.Ats), c => c.Ats.Enabled),

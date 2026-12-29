@@ -1,7 +1,11 @@
 namespace MultiPresence;
 
 /// <summary>Détails facultatifs d'un jeu de la section « others ». null = rien à en dire pour l'instant.</summary>
-public sealed record GameDetails(string Line1, string? Line2 = null);
+public sealed record GameDetails(string Line1, string? Line2 = null)
+{
+    /// <summary>Le jeu est dans ses menus : rien n'est affiché si showInMenus est à false.</summary>
+    public bool Menu { get; init; }
+}
 
 public interface IGameDetails
 {

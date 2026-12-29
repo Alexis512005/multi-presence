@@ -19,7 +19,7 @@ public sealed class Car
 /// <summary>Ce qu'on sait de la session en cours. Les dates sont en UTC.</summary>
 public sealed class F1State
 {
-    public int Format;
+    public int Format, GameYear;
     public ulong SessionUid;
     public float SessionTime;
     public int PlayerIdx;
@@ -33,8 +33,8 @@ public sealed class F1State
     public int FinalPosition, FinalGrid, FinalResult;
     public Car[] Cars = NewCars();
 
-    public static Car[] NewCars() => Enumerable.Range(0, 22).Select(_ => new Car()).ToArray();
-    public Car Me => Cars[PlayerIdx is >= 0 and < 22 ? PlayerIdx : 0];
+    public static Car[] NewCars() => Enumerable.Range(0, F1Parser.MaxCars).Select(_ => new Car()).ToArray();
+    public Car Me => Cars[PlayerIdx is >= 0 and < F1Parser.MaxCars ? PlayerIdx : 0];
 
     public F1State Clone()
     {
@@ -46,14 +46,18 @@ public sealed class F1State
 }
 
 /// <summary>
-/// Décodage des paquets UDP de F1 24 (format 2024). Tailles et positions d'après la
-/// « F1 24 UDP Specification » : en-tête 29 octets, session 753, tours 1285, participants 1350,
-/// état des voitures 1239, classement final 1020, historique 1460, événement 45.
+/// Décodage des paquets UDP de F1 24 (format 2024), F1 25 (2025) et de son extension 2026 (2026).
+/// Tailles et positions d'après la « F1 24 UDP Specification » : en-tête 29 octets, session 753, tours 1285,
+/// participants 1350, état des voitures 1239, classement final 1020, historique 1460, événement 45.
+/// 2025 : noms de 32 caractères (participants 1284), cause du résultat (classement 1042).
+/// 2026 : 24 voitures, numéros d'écurie sur 2 octets (participants 1470), état 59 octets par voiture, session plus longue.
 /// </summary>
 public static class F1Parser
 {
-    public const int Header = 29;
-    const int LapSize = 57, ParticipantSize = 60, StatusSize = 55, FinalSize = 45, LapHistorySize = 14;
+    public const int Header = 29, MaxCars = 24;
+    const int LapSize = 57, LapHistorySize = 14;
+
+    public static bool Supports(int format) => format is 2024 or 2025 or 2026;
 
     static int U16(ReadOnlySpan<byte> b, int o) => BinaryPrimitives.ReadUInt16LittleEndian(b[o..]);
     static uint U32(ReadOnlySpan<byte> b, int o) => BinaryPrimitives.ReadUInt32LittleEndian(b[o..]);
@@ -62,8 +66,11 @@ public static class F1Parser
     {
         if (b.Length < Header) return;
         s.LastAnyPacket = now;
-        s.Format = U16(b, 0);
-        if (s.Format != 2024) return;
+        int format = U16(b, 0);
+        if (format != s.Format) { s.SessionUid = 0; s.HasSession = false; ClearEnd(s); }   // autre jeu ou autre réglage : rien à garder
+        s.Format = format;
+        s.GameYear = b[2];
+        if (!Supports(s.Format)) return;
 
         int id = b[6];
         if (id == 9)   // salon multijoueur
@@ -78,8 +85,8 @@ public static class F1Parser
         if (uid != 0 && uid != s.SessionUid) NewSession(s, uid, now);
 
         int player = b[27];
-        if (player < 22) s.PlayerIdx = player;
-        else if (s.Spectating != 0 && s.SpecIdx < 22) s.PlayerIdx = s.SpecIdx;
+        if (player < MaxCars) s.PlayerIdx = player;
+        else if (s.Spectating != 0 && s.SpecIdx < MaxCars) s.PlayerIdx = s.SpecIdx;
 
         // Paquets envoyés seulement en piste : mouvement, session, tours, télémétrie, état
         if (id <= 2 || id == 6 || id == 7)
@@ -149,7 +156,7 @@ public static class F1Parser
 
     static void Laps(F1State s, ReadOnlySpan<byte> b)
     {
-        for (int i = 0; i < 22; i++)
+        for (int i = 0; i < MaxCars; i++)
         {
             int o = Header + i * LapSize;
             if (b.Length < o + LapSize) break;
@@ -168,15 +175,17 @@ public static class F1Parser
     {
         if (b.Length <= Header) return;
         s.ActiveCars = b[Header];
-        for (int i = 0; i < 22; i++)
+        bool wide = s.Format >= 2026;
+        int size = s.Format == 2025 ? 57 : 60;
+        for (int i = 0; i < MaxCars; i++)
         {
-            int o = Header + 1 + i * ParticipantSize;
-            if (b.Length < o + ParticipantSize) break;
+            int o = Header + 1 + i * size;
+            if (b.Length < o + size) break;
             var c = s.Cars[i];
             c.Ai = b[o];
-            c.TeamId = b[o + 3];
-            c.MyTeam = b[o + 4];
-            var name = b.Slice(o + 7, 48);
+            c.TeamId = wide ? U16(b, o + 5) : b[o + 3];
+            c.MyTeam = b[o + (wide ? 7 : 4)];
+            var name = b.Slice(o + (wide ? 10 : 7), s.Format == 2024 ? 48 : 32);
             int z = name.IndexOf((byte)0);
             c.Name = Encoding.UTF8.GetString(z >= 0 ? name[..z] : name).Trim();
         }
@@ -184,10 +193,11 @@ public static class F1Parser
 
     static void Status(F1State s, ReadOnlySpan<byte> b)
     {
-        for (int i = 0; i < 22; i++)
+        int size = s.Format >= 2026 ? 59 : 55;
+        for (int i = 0; i < MaxCars; i++)
         {
-            int o = Header + i * StatusSize;
-            if (b.Length < o + StatusSize) break;
+            int o = Header + i * size;
+            if (b.Length < o + size) break;
             s.Cars[i].VisualTyre = b[o + 26];
             s.Cars[i].TyreAge = b[o + 27];
         }
@@ -195,8 +205,8 @@ public static class F1Parser
 
     static void FinalClassification(F1State s, ReadOnlySpan<byte> b, DateTime now)
     {
-        int o = Header + 1 + s.PlayerIdx * FinalSize;
-        if (b.Length < o + FinalSize) return;
+        int size = s.Format >= 2025 ? 46 : 45, o = Header + 1 + s.PlayerIdx * size;
+        if (b.Length < o + size) return;
         s.FinalPosition = b[o];
         s.FinalGrid = b[o + 2];
         s.FinalResult = b[o + 5];
@@ -208,7 +218,7 @@ public static class F1Parser
     {
         if (b.Length < Header + 7) return;
         int idx = b[Header];
-        if (idx >= 22) return;
+        if (idx >= MaxCars) return;
         int best = b[Header + 3];   // numéro (1…100) du meilleur tour valide, 0 = aucun
         int lap = Header + 7 + (best - 1) * LapHistorySize;
         s.Cars[idx].BestLapMs = best is >= 1 and <= 100 && b.Length >= lap + 4 ? U32(b, lap) : 0;
@@ -286,7 +296,7 @@ public sealed class TelemetryReceiver : IDisposable
 
         _thread = new Thread(Loop) { IsBackground = true, Name = "f1-udp" };
         _thread.Start();
-        AppLog.Write($"Écoute de la télémétrie F1 24 sur le port UDP {port}");
+        AppLog.Write($"Écoute de la télémétrie F1 sur le port UDP {port}");
     }
 
     public F1State Snapshot() { lock (_gate) return _state.Clone(); }

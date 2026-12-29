@@ -40,6 +40,17 @@ public sealed class F1Config : GameConfig
     public F1Config() { Name = "F1 24"; Image = "https://cdn.cloudflare.steamstatic.com/steam/apps/2488620/library_600x900.jpg"; Process = "F1_24"; }
 }
 
+/// <summary>F1 25. Le port, le renvoi et les « show… » sont ceux de la section f1 : les deux jeux partagent la télémétrie.</summary>
+public sealed class F125Config : GameConfig
+{
+    public F125Config()
+    {
+        Name = "F1 25";
+        Image = "https://cdn.discordapp.com/app-icons/1376968272905371698/472b9ba9862745a7d0fc65596fdb6e47.png?size=512";
+        Process = "F1_25";
+    }
+}
+
 public sealed class EliteConfig : GameConfig
 {
     /// <summary>Dossier du journal, si ce n'est pas celui par défaut (Parties enregistrées).</summary>
@@ -140,6 +151,7 @@ public sealed class Config
     public List<ButtonConfig> Buttons { get; set; } = new() { new ButtonConfig { Label = "Regarder le live", Url = "" } };
 
     public F1Config F1 { get; set; } = new();
+    public F125Config F125 { get; set; } = new();
     public EliteConfig Elite { get; set; } = new();
     public TruckConfig Ets2 { get; set; } = new()
     {
@@ -161,6 +173,8 @@ public sealed class Config
     {
         ["jediFallenOrder"] = Steam("Star Wars Jedi: Fallen Order", 1172380, "starwarsjedifallenorder"),
         ["jediSurvivor"] = Steam("Star Wars Jedi: Survivor", 1774580, "JediSurvivor"),
+        ["galacticRacer"] = new() { Name = "Star Wars: Galactic Racer", Process = "SWGR-Win64-Shipping, SWGR", Text = "En jeu", Image = "https://cdn.discordapp.com/app-icons/1558690808205414410/78d391e39b8cd75dc4f95f29ce1cfdfa.png?size=512" },
+        ["x4Foundations"] = new() { Name = "X4: Foundations", Process = "X4", Text = "En jeu", Image = "https://cdn.discordapp.com/app-icons/1124352539580711073/acd13c7950925fd242608284caabd041.png?size=512" },
         ["sniperElite"] = Sniper("Sniper Elite", 3700, "SniperElite"),
         ["sniperEliteV2"] = Sniper("Sniper Elite V2", 63380, "SniperEliteV2"),
         ["sniperEliteV2Remastered"] = Sniper("Sniper Elite V2 Remastered", 728740, "SEV2_Remastered"),
