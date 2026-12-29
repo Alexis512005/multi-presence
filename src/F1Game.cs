@@ -81,6 +81,7 @@ public sealed class F1Game : IGame
         else if (s.HasSession && (now - s.LastTrackPacket).TotalSeconds < F1Presence.LiveSec) status = label + " : en piste";
         else if ((now - s.LastLobbyPacket).TotalSeconds < F1Presence.LiveSec) status = label + " : salon multijoueur";
         else if (F1Presence.ShowsResult(s, now)) status = label + " : course terminée";
+        else if (!badFormat && F1Presence.LongPause(s)) status = label + " : en pause";
         else status = s.LastAnyPacket != default ? label + " : dans les menus" : label + " : lancé, pas encore de télémétrie reçue";
 
         if (warning == null && _rx is { SharedPort: true })
@@ -103,6 +104,14 @@ public static class F1Presence
     public static bool ShowsResult(F1State s, DateTime now) =>
         s.HasSession && F1Data.IsRace(s.SessionType) && s.RaceEndedAt != default && (now - s.RaceEndedAt).TotalSeconds < ResultSec;
 
+    /// <summary>
+    /// Pause d'une session solo : le jeu n'envoie plus rien, mais il prévient toujours (SEND) quand on quitte.
+    /// Sans ce signal, on est donc encore en pause, même après HoldSec. Pas vérifié en ligne ni en contre-la-montre.
+    /// </summary>
+    public static bool LongPause(F1State s) =>
+        s.HasSession && !s.SessionEnded && !s.Finished && s.RaceEndedAt == default && s.Network == 0
+        && !F1Data.IsTimeTrial(s.SessionType) && s.LastLobbyPacket < s.LastTrackPacket;
+
     /// <returns>null = effacer la présence (jeu fermé).</returns>
     public static Presence? Build(F1State s, Config cfg, DateTime now, bool gameOpen, DateTime? gameStart, GameConfig? game = null)
     {
@@ -117,7 +126,7 @@ public static class F1Presence
             return Session(s, cfg, game, now, paused: !s.SessionEnded && (s.GamePaused != 0 || (now - s.LastTimeAdvance).TotalSeconds > 3));
         if (ok && sinceLobby < LiveSec)
             return Lobby(s, cfg, game);
-        if (ok && s.HasSession && !s.SessionEnded && sinceTrack < HoldSec && gameOpen)
+        if (ok && s.HasSession && !s.SessionEnded && (sinceTrack < HoldSec || LongPause(s)) && gameOpen)
             return Session(s, cfg, game, now, paused: true);
         if (ok && gameOpen && ShowsResult(s, now))
             return Session(s, cfg, game, now, paused: false);
